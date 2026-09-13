@@ -384,7 +384,7 @@
 
     .info-grid{
       display:grid;
-      grid-template-columns:repeat(3,minmax(0,1fr));
+      grid-template-columns:repeat(4,minmax(0,1fr));
       gap:16px;
       margin-top:28px;
     }
@@ -559,6 +559,12 @@
       text-align:center;
     }
 
+    @media(max-width:1050px) and (min-width:651px){
+      .info-grid{
+        grid-template-columns:repeat(2,minmax(0,1fr));
+      }
+    }
+
     @media(max-width:650px){
       .salon-image{
         height:265px;
@@ -635,6 +641,11 @@
             <div class="label">Facebook</div>
             <div class="value" id="facebook"></div>
           </div>
+
+          <div class="info-card">
+            <div class="label">TikTok</div>
+            <div class="value" id="tiktok"></div>
+          </div>
         </div>
 
         <section class="hours">
@@ -668,6 +679,8 @@
         <div class="actions">
           <a class="action" id="callAction" href="#">Chiama il salone</a>
           <a class="action" id="instagramAction" href="#" target="_blank" rel="noopener">Apri Instagram</a>
+          <a class="action" id="facebookAction" href="#" target="_blank" rel="noopener">Apri Facebook</a>
+          <a class="action" id="tiktokAction" href="#" target="_blank" rel="noopener">Apri TikTok</a>
         </div>
 
         <div class="demo-note">
@@ -884,6 +897,21 @@
         encodeURIComponent(raw.replace(/^@/,""));
     }
 
+    function makeTikTokUrl(value){
+      const raw = String(value || "").trim();
+
+      if(!raw){
+        return "";
+      }
+
+      if(/^https?:\/\//i.test(raw)){
+        return raw;
+      }
+
+      return "https://www.tiktok.com/@" +
+        encodeURIComponent(raw.replace(/^@/,""));
+    }
+
     function formatHours(orari){
       const labels = [
         ["lunedi","Lunedì"],
@@ -947,6 +975,7 @@
         "telefono",
         "instagram",
         "facebook",
+        "tiktok",
         "categorie",
         "specializzazioni",
         "orari",
@@ -1007,6 +1036,8 @@
         instagramUrl:makeInstagramUrl(item.instagram),
         facebook:item.facebook || "",
         facebookUrl:makeFacebookUrl(item.facebook),
+        tiktok:item.tiktok || "",
+        tiktokUrl:makeTikTokUrl(item.tiktok),
         plan:String(item.piano || "free").toLowerCase(),
         calendarActive:item.calendario_attivo === true,
         image:cover,
@@ -1196,6 +1227,9 @@
       const facebookElement =
         document.getElementById("facebook");
 
+      const facebookAction =
+        document.getElementById("facebookAction");
+
       const facebook =
         String(salon.facebook || "").trim();
 
@@ -1221,9 +1255,61 @@
 
         facebookElement.innerHTML = "";
         facebookElement.appendChild(facebookLink);
+
+        facebookAction.href =
+          facebookUrl;
+
+        facebookAction.style.display = "";
       }else{
         facebookElement.textContent =
           "Non disponibile";
+
+        facebookAction.style.display =
+          "none";
+      }
+
+      const tiktokElement =
+        document.getElementById("tiktok");
+
+      const tiktokAction =
+        document.getElementById("tiktokAction");
+
+      const tiktok =
+        String(salon.tiktok || "").trim();
+
+      const tiktokUrl =
+        salon.tiktokUrl ||
+        makeTikTokUrl(tiktok);
+
+      if(tiktok && tiktokUrl){
+        const tiktokLink =
+          document.createElement("a");
+
+        tiktokLink.href =
+          tiktokUrl;
+
+        tiktokLink.target =
+          "_blank";
+
+        tiktokLink.rel =
+          "noopener";
+
+        tiktokLink.textContent =
+          tiktok;
+
+        tiktokElement.innerHTML = "";
+        tiktokElement.appendChild(tiktokLink);
+
+        tiktokAction.href =
+          tiktokUrl;
+
+        tiktokAction.style.display = "";
+      }else{
+        tiktokElement.textContent =
+          "Non disponibile";
+
+        tiktokAction.style.display =
+          "none";
       }
 
       const calendarActive =
@@ -1427,6 +1513,8 @@
             "Non disponibile";
           document.getElementById("facebook").textContent =
             "Non disponibile";
+          document.getElementById("tiktok").textContent =
+            "Non disponibile";
 
           document.getElementById("calendarActive").style.display =
             "none";
@@ -1438,6 +1526,10 @@
             "none";
 
           document.getElementById("instagramAction").style.display =
+            "none";
+          document.getElementById("facebookAction").style.display =
+            "none";
+          document.getElementById("tiktokAction").style.display =
             "none";
 
           return;
@@ -1463,6 +1555,8 @@
             "Non disponibile";
           document.getElementById("facebook").textContent =
             "Non disponibile";
+          document.getElementById("tiktok").textContent =
+            "Non disponibile";
 
           document.getElementById("calendarActive").style.display =
             "none";
@@ -1474,6 +1568,10 @@
             "none";
 
           document.getElementById("instagramAction").style.display =
+            "none";
+          document.getElementById("facebookAction").style.display =
+            "none";
+          document.getElementById("tiktokAction").style.display =
             "none";
 
           return;
