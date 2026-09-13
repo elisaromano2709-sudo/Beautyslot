@@ -678,17 +678,6 @@
           >
         </div>
 
-        <div class="field" id="instagramField" hidden>
-          <label for="instagram">Instagram <span style="color:var(--muted);font-weight:400;">(facoltativo)</span></label>
-          <input
-            id="instagram"
-            name="instagram"
-            type="text"
-            autocomplete="off"
-            placeholder="@nomeprofilo"
-          >
-        </div>
-
         <div class="plan-extra" id="operatorsField">
           <div class="field">
             <label for="numero_operatori">Numero operatori</label>
@@ -816,8 +805,6 @@
     const cognomeInput = document.getElementById("cognome");
     const codiceFiscaleField = document.getElementById("codiceFiscaleField");
     const codiceFiscaleInput = document.getElementById("codice_fiscale");
-    const instagramField = document.getElementById("instagramField");
-    const instagramInput = document.getElementById("instagram");
     const companyFields = document.getElementById("companyFields");
     const aziendaInput = document.getElementById("azienda");
     const indirizzoAziendaInput = document.getElementById("indirizzo_azienda");
@@ -906,8 +893,6 @@
       codiceFiscaleField.hidden = false;
       codiceFiscaleInput.required = true;
 
-      instagramField.hidden = false;
-      instagramField.style.display = "";
       configureSelectedPlan();
       backLink.href = "piani-abbonamenti.html";
     } else {
@@ -935,9 +920,6 @@
       codiceFiscaleInput.required = false;
       codiceFiscaleInput.value = "";
 
-      instagramField.hidden = true;
-      instagramField.style.display = "none";
-      instagramInput.value = "";
       selectedPlanBox.style.display = "none";
       operatorsField.classList.remove("show");
       locationsField.classList.remove("show");
@@ -1028,7 +1010,6 @@
           : "";
       const azienda = aziendaInput.value.trim();
       const indirizzoAzienda = indirizzoAziendaInput.value.trim();
-      const instagram = instagramInput.value.trim();
       const email = document.getElementById("email").value.trim();
       const telefono = document.getElementById("telefono").value.trim();
       const passwordValue = password.value;
@@ -1088,7 +1069,6 @@
                 : {}),
               azienda: tipo === "professionista" ? azienda : "",
               indirizzo_azienda: tipo === "professionista" ? indirizzoAzienda : "",
-              instagram: tipo === "professionista" ? instagram : "",
               piano_scelto: tipo === "professionista" ? selectedPlan : "",
               piano_base: tipo === "professionista" ? (selectedPlan === "trial-pro" ? "pro" : selectedPlan) : "",
               prova_30_giorni: tipo === "professionista" && selectedPlan === "trial-pro",
