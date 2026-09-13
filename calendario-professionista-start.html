@@ -1624,22 +1624,37 @@ function renderServiceLegend(){
     return;
   }
 
-  const groups=[
-    ...defaultLegendGroups()
-  ];
+  /*
+    La legenda rappresenta SOLO le categorie/servizi
+    configurati dal professionista.
 
-  events.forEach(event=>{
-    eventServiceGroups(event)
-      .forEach(group=>{
-        if(!groups.includes(group)){
-          groups.push(group);
+    Gli appuntamenti già presenti nel calendario NON devono
+    aggiungere nuove voci alla legenda: usano soltanto il colore
+    della loro categoria già configurata.
+  */
+  const seenGroups=
+    new Set();
+
+  const groups=
+    defaultLegendGroups()
+      .filter(group=>{
+        const key=
+          normalizeServiceGroup(group);
+
+        if(
+          !key ||
+          seenGroups.has(key)
+        ){
+          return false;
         }
+
+        seenGroups.add(key);
+        return true;
       });
-  });
 
   if(!groups.length){
     target.innerHTML=
-      `<div class="panel-sub">I colori compariranno quando saranno presenti servizi nel calendario.</div>`;
+      `<div class="panel-sub">Aggiungi categorie e servizi per visualizzare la legenda colori.</div>`;
     return;
   }
 
