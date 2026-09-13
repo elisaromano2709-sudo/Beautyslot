@@ -103,6 +103,10 @@
       color:var(--muted);
     }
 
+    [hidden]{
+      display:none !important;
+    }
+
     .field{
       margin-bottom:18px;
     }
@@ -903,6 +907,7 @@
       codiceFiscaleInput.required = true;
 
       instagramField.hidden = false;
+      instagramField.style.display = "";
       configureSelectedPlan();
       backLink.href = "piani-abbonamenti.html";
     } else {
@@ -931,6 +936,7 @@
       codiceFiscaleInput.value = "";
 
       instagramField.hidden = true;
+      instagramField.style.display = "none";
       instagramInput.value = "";
       selectedPlanBox.style.display = "none";
       operatorsField.classList.remove("show");
