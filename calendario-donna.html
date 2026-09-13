@@ -56,8 +56,18 @@
       gap:0;border:1px solid var(--line);border-top:0;border-radius:0 0 28px 28px;
       overflow:hidden;background:rgba(255,255,255,.66)
     }
-    .main{padding:28px;border-right:1px solid var(--line)}
-    .side{padding:28px;background:rgba(255,255,255,.38)}
+    .main{
+      min-width:0;
+      padding:28px;
+      border-right:1px solid var(--line);
+    }
+    .side{
+      width:100%;
+      min-width:0;
+      max-width:100%;
+      padding:28px;
+      background:rgba(255,255,255,.38);
+    }
     .section-title{
       margin:0 0 14px;font-family:Georgia,"Times New Roman",serif;
       font-size:23px;font-weight:400;color:var(--accent-dark)
@@ -265,6 +275,9 @@
     .summary-label{display:block;margin-bottom:5px;font-size:9px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:var(--muted)}
     .summary-value{font-size:14px;line-height:1.45;color:var(--text)}
     .booking-name-field{
+      width:100%;
+      min-width:0;
+      max-width:100%;
       margin-top:22px;
     }
     .booking-name-label{
@@ -277,11 +290,15 @@
       color:var(--muted);
     }
     .booking-name-input{
+      display:block;
       width:100%;
+      min-width:0;
+      max-width:100%;
       min-height:50px;
       padding:0 16px;
       border:1px solid var(--line);
       border-radius:14px;
+      box-sizing:border-box;
       background:#fff;
       color:var(--text);
       outline:none;
@@ -310,7 +327,18 @@
     @media(max-width:780px){
       .layout{grid-template-columns:1fr}
       .main{border-right:0;border-bottom:1px solid var(--line);padding:20px}
-      .side{padding:20px}
+      .side{
+        width:100%;
+        min-width:0;
+        max-width:100%;
+        padding:20px;
+      }
+      .booking-name-field,
+      .booking-name-input{
+        width:100%;
+        min-width:0;
+        max-width:100%;
+      }
       .services.flat,.service-group-panel{grid-template-columns:1fr 1fr}
       .month-grid{gap:5px}
       .calendar-weekdays{gap:5px}
