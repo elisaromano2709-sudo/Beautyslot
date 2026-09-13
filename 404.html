@@ -161,20 +161,64 @@
       }
 
       try{
-        const {data,error}=
+        const allowedPlans=
+          new Set([
+            "start",
+            "pro",
+            "trial-pro",
+            "business",
+            "enterprise"
+          ]);
+
+        const {
+          data:slugProfile,
+          error:slugError
+        }=
           await sb
             .from("beautyslot_professionisti")
             .select(
-              "user_id,nome_attivita,categorie,pubblico,pubblicato"
+              "user_id,nome_attivita,categorie,pubblico,pubblicato,piano,link_slug"
             )
-            .eq("pubblicato",true);
+            .eq("pubblicato",true)
+            .eq("link_slug",pathSlug)
+            .maybeSingle();
 
-        if(error)throw error;
+        if(slugError)throw slugError;
 
-        const profile=
-          (data || []).find(item=>
-            slugify(item.nome_attivita)===pathSlug
-          );
+        let profile=
+          slugProfile || null;
+
+        if(!profile){
+          const {
+            data:legacyProfiles,
+            error:legacyError
+          }=
+            await sb
+              .from("beautyslot_professionisti")
+              .select(
+                "user_id,nome_attivita,categorie,pubblico,pubblicato,piano,link_slug"
+              )
+              .eq("pubblicato",true);
+
+          if(legacyError)throw legacyError;
+
+          profile=
+            (legacyProfiles || []).find(item=>
+              allowedPlans.has(
+                String(item.piano || "").toLowerCase()
+              ) &&
+              slugify(item.nome_attivita)===pathSlug
+            ) || null;
+        }
+
+        if(
+          profile &&
+          !allowedPlans.has(
+            String(profile.piano || "").toLowerCase()
+          )
+        ){
+          profile=null;
+        }
 
         if(!profile){
           message.textContent=
