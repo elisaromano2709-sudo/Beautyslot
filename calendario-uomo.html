@@ -62,9 +62,7 @@
       border-right:1px solid var(--line);
     }
     .side{
-      width:100%;
       min-width:0;
-      max-width:100%;
       padding:28px;
       background:rgba(255,255,255,.38);
     }
@@ -275,10 +273,9 @@
     .summary-label{display:block;margin-bottom:5px;font-size:9px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:var(--muted)}
     .summary-value{font-size:14px;line-height:1.45;color:var(--text)}
     .booking-name-field{
-      width:100%;
       min-width:0;
-      max-width:100%;
       margin-top:22px;
+      padding:0;
     }
     .booking-name-label{
       display:block;
@@ -291,14 +288,15 @@
     }
     .booking-name-input{
       display:block;
-      width:100%;
-      min-width:0;
-      max-width:100%;
+      box-sizing:border-box !important;
+      width:calc(100% - 2px) !important;
+      max-width:calc(100% - 2px) !important;
+      min-width:0 !important;
       min-height:50px;
+      margin:0 1px 0 0;
       padding:0 16px;
       border:1px solid var(--line);
       border-radius:14px;
-      box-sizing:border-box;
       background:#fff;
       color:var(--text);
       outline:none;
@@ -328,16 +326,17 @@
       .layout{grid-template-columns:1fr}
       .main{border-right:0;border-bottom:1px solid var(--line);padding:20px}
       .side{
-        width:100%;
         min-width:0;
-        max-width:100%;
         padding:20px;
       }
-      .booking-name-field,
-      .booking-name-input{
-        width:100%;
+      .booking-name-field{
         min-width:0;
-        max-width:100%;
+      }
+      .booking-name-input{
+        box-sizing:border-box !important;
+        width:calc(100% - 2px) !important;
+        max-width:calc(100% - 2px) !important;
+        min-width:0 !important;
       }
       .services.flat,.service-group-panel{grid-template-columns:1fr 1fr}
       .month-grid{gap:5px}
