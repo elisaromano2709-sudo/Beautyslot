@@ -139,6 +139,30 @@ textarea{min-height:115px;padding-top:13px;resize:vertical;line-height:1.55}
   border-color:rgba(159,98,113,.34);
   color:var(--rose-dark);
 }
+.choice input:disabled+span{
+  opacity:.42;
+  cursor:not-allowed;
+  background:#f7f5f5;
+}
+.category-guidance{
+  margin-top:12px;
+  padding:14px 16px;
+  border:1px solid rgba(159,98,113,.18);
+  border-radius:16px;
+  background:
+    linear-gradient(
+      90deg,
+      rgba(201,127,145,.07),
+      rgba(133,175,209,.06)
+    ),
+    #fff;
+  color:var(--text);
+  font-size:10px;
+  line-height:1.65;
+}
+.category-guidance strong{
+  color:var(--rose-dark);
+}
 .geo{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:11px}
 .secondary{min-height:42px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--rose-dark);font-size:10px;font-weight:700;cursor:pointer}
 .geo span{
@@ -1189,7 +1213,7 @@ textarea{min-height:115px;padding-top:13px;resize:vertical;line-height:1.55}
     </section>
 
     <section class="section">
-      <div class="head"><div class="num">3</div><div><h2>Categoria e clientela</h2><p>Puoi scegliere più categorie.</p></div></div>
+      <div class="head"><div class="num">3</div><div><h2>Categoria e clientela</h2><p>Scegli una categoria principale. Solo Parrucchiere può essere abbinato a Barbiere.</p></div></div>
       <span class="legend req">Categorie</span>
       <div class="choices" id="categories">
         <label class="choice"><input type="checkbox" value="Parrucchiere" id="categoryParrucchiere"><span>Parrucchiere</span></label>
@@ -1199,6 +1223,18 @@ textarea{min-height:115px;padding-top:13px;resize:vertical;line-height:1.55}
         <label class="choice"><input type="checkbox" value="Lash Maker"><span>Lash Maker</span></label>
         <label class="choice"><input type="checkbox" value="Make-up"><span>Make-up</span></label>
         <label class="choice"><input type="checkbox" value="Benessere"><span>Benessere</span></label>
+      </div>
+
+      <div
+        id="estetistaGuidance"
+        class="category-guidance"
+        hidden
+      >
+        <strong>Sei Estetista?</strong>
+        Se alcuni dei tuoi trattamenti rientrano anche nelle altre categorie elencate,
+        non selezionare più categorie: indicali nella <strong>descrizione</strong> e nelle
+        <strong>specializzazioni</strong>. Per esempio, se fai anche unghie, scrivilo nella
+        descrizione della tua attività.
       </div>
 
       <div id="clientelaBox" hidden>
@@ -1808,6 +1844,114 @@ const categoryInputs = [
   ...document.querySelectorAll('#categories input[type="checkbox"]')
 ];
 
+const parrucchiereInput=
+  categoryInputs.find(input=>input.value==="Parrucchiere");
+
+const barbiereInput=
+  categoryInputs.find(input=>input.value==="Barbiere");
+
+const estetistaInput=
+  categoryInputs.find(input=>input.value==="Estetista");
+
+const estetistaGuidance=
+  document.getElementById("estetistaGuidance");
+
+function normalizeCategorySelection(changedInput=null){
+  const checked=
+    categoryInputs.filter(input=>input.checked);
+
+  if(changedInput?.checked){
+    const value=
+      changedInput.value;
+
+    if(
+      value==="Parrucchiere" ||
+      value==="Barbiere"
+    ){
+      categoryInputs.forEach(input=>{
+        if(
+          input.value!=="Parrucchiere" &&
+          input.value!=="Barbiere"
+        ){
+          input.checked=false;
+        }
+      });
+    }else{
+      categoryInputs.forEach(input=>{
+        if(input!==changedInput){
+          input.checked=false;
+        }
+      });
+    }
+
+    return;
+  }
+
+  // Normalizza eventuali vecchi profili con più categorie.
+  if(checked.length>1){
+    const hasParrucchiere=
+      checked.some(input=>input.value==="Parrucchiere");
+
+    const hasBarbiere=
+      checked.some(input=>input.value==="Barbiere");
+
+    if(hasParrucchiere && hasBarbiere){
+      categoryInputs.forEach(input=>{
+        if(
+          input.value!=="Parrucchiere" &&
+          input.value!=="Barbiere"
+        ){
+          input.checked=false;
+        }
+      });
+    }else{
+      const keep=
+        checked[0];
+
+      categoryInputs.forEach(input=>{
+        input.checked=
+          input===keep;
+      });
+    }
+  }
+}
+
+function updateEstetistaGuidance(){
+  if(!estetistaGuidance){
+    return;
+  }
+
+  estetistaGuidance.hidden=
+    !Boolean(
+      estetistaInput?.checked
+    );
+}
+
+function applyBarbiereAudienceRule(){
+  const donnaRadio=
+    clientelaBox.querySelector(
+      'input[name="pubblico"][value="donna"]'
+    );
+
+  const donnaSelected=
+    Boolean(
+      parrucchiereInput?.checked &&
+      donnaRadio?.checked
+    );
+
+  if(
+    donnaSelected &&
+    barbiereInput?.checked
+  ){
+    barbiereInput.checked=false;
+  }
+
+  if(barbiereInput){
+    barbiereInput.disabled=
+      donnaSelected;
+  }
+}
+
 function clientelaMode(){
   const categories = getCategories();
 
@@ -1860,12 +2004,29 @@ function updateClientela(){
       radio.required = false;
     });
   }
+
+  applyBarbiereAudienceRule();
 }
 
 categoryInputs.forEach(input => {
-  input.addEventListener("change", updateClientela);
+  input.addEventListener("change",()=>{
+    normalizeCategorySelection(input);
+    updateEstetistaGuidance();
+    updateClientela();
+  });
 });
 
+clientelaBox
+  .querySelectorAll('input[name="pubblico"]')
+  .forEach(radio=>{
+    radio.addEventListener("change",()=>{
+      applyBarbiereAudienceRule();
+      updateEstetistaGuidance();
+    });
+  });
+
+normalizeCategorySelection();
+updateEstetistaGuidance();
 updateClientela();
 
 const addressFields = [
@@ -2795,6 +2956,9 @@ async function init(){
 
     if(profile){
       applyExistingProfile(profile);
+      normalizeCategorySelection();
+      updateEstetistaGuidance();
+      updateClientela();
 
       try{
         await loadSavedStartServices();

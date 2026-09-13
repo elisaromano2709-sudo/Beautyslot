@@ -139,6 +139,30 @@ textarea{min-height:115px;padding-top:13px;resize:vertical;line-height:1.55}
   border-color:rgba(159,98,113,.34);
   color:var(--rose-dark);
 }
+.choice input:disabled+span{
+  opacity:.42;
+  cursor:not-allowed;
+  background:#f7f5f5;
+}
+.category-guidance{
+  margin-top:12px;
+  padding:14px 16px;
+  border:1px solid rgba(159,98,113,.18);
+  border-radius:16px;
+  background:
+    linear-gradient(
+      90deg,
+      rgba(201,127,145,.07),
+      rgba(133,175,209,.06)
+    ),
+    #fff;
+  color:var(--text);
+  font-size:10px;
+  line-height:1.65;
+}
+.category-guidance strong{
+  color:var(--rose-dark);
+}
 .geo{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:11px}
 .secondary{min-height:42px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--rose-dark);font-size:10px;font-weight:700;cursor:pointer}
 .geo span{
@@ -808,43 +832,6 @@ textarea{min-height:115px;padding-top:13px;resize:vertical;line-height:1.55}
   }
 }
 @media(max-width:520px){body{padding:20px 11px}.section{padding:19px 14px}.service{grid-template-columns:1fr 110px 36px}}
-
-.estetista-guidance{
-  margin-top:16px;
-  padding:16px 18px;
-  display:flex;
-  gap:13px;
-  align-items:flex-start;
-  border:1px solid rgba(181,124,145,.18);
-  border-radius:18px;
-  background:linear-gradient(135deg,rgba(252,239,244,.92),rgba(241,246,252,.92));
-  color:#75686d;
-}
-.estetista-guidance[hidden]{display:none!important}
-.estetista-guidance-icon{
-  width:28px;
-  height:28px;
-  flex:0 0 28px;
-  display:grid;
-  place-items:center;
-  border-radius:50%;
-  background:#fff;
-  border:1px solid rgba(181,124,145,.18);
-  font-family:Georgia,"Times New Roman",serif;
-  font-size:15px;
-  font-weight:700;
-  color:#a66d80;
-}
-.estetista-guidance strong{
-  color:#8f6170;
-}
-.estetista-guidance p{
-  margin:4px 0 0;
-  font-size:11px;
-  line-height:1.65;
-  color:#82767a;
-}
-
 </style>
 </head>
 <body>
@@ -892,32 +879,28 @@ textarea{min-height:115px;padding-top:13px;resize:vertical;line-height:1.55}
     </section>
 
     <section class="section">
-      <div class="head"><div class="num">3</div><div><h2>Categoria e clientela</h2><p>Scegli la categoria principale della tua attività.</p></div></div>
-      <span class="legend req">Categoria principale</span>
+      <div class="head"><div class="num">3</div><div><h2>Categoria e clientela</h2><p>Scegli una categoria principale. Solo Parrucchiere può essere abbinato a Barbiere.</p></div></div>
+      <span class="legend req">Categorie</span>
       <div class="choices" id="categories">
         <label class="choice"><input type="checkbox" value="Parrucchiere" id="categoryParrucchiere"><span>Parrucchiere</span></label>
         <label class="choice"><input type="checkbox" value="Barbiere"><span>Barbiere</span></label>
         <label class="choice"><input type="checkbox" value="Estetista"><span>Estetista</span></label>
         <label class="choice"><input type="checkbox" value="Nail Artist"><span>Nail Artist</span></label>
         <label class="choice"><input type="checkbox" value="Lash Maker"><span>Lash Maker</span></label>
-        <label class="choice"><input type="checkbox" value="Make-up"><span>Make-up Artist</span></label>
+        <label class="choice"><input type="checkbox" value="Make-up"><span>Make-up</span></label>
         <label class="choice"><input type="checkbox" value="Benessere"><span>Benessere</span></label>
       </div>
 
-      <div class="estetista-guidance" id="estetistaGuidance" hidden>
-        <div class="estetista-guidance-icon" aria-hidden="true">i</div>
-        <div>
-          <strong>Se hai scelto Estetista</strong>
-          <p>
-            Se offri anche servizi di unghie, ciglia e sopracciglia o make-up,
-            non aggiungere altre categorie. Mantieni <strong>Estetista</strong>
-            come categoria principale e indica questi trattamenti nella descrizione
-            della tua attività e nelle specializzazioni. Le categorie
-            <strong>Nail Artist</strong>, <strong>Lash Maker</strong> e
-            <strong>Make-up Artist</strong> sono dedicate ai professionisti
-            specializzati principalmente in quel servizio.
-          </p>
-        </div>
+      <div
+        id="estetistaGuidance"
+        class="category-guidance"
+        hidden
+      >
+        <strong>Sei Estetista?</strong>
+        Se alcuni dei tuoi trattamenti rientrano anche nelle altre categorie elencate,
+        non selezionare più categorie: indicali nella <strong>descrizione</strong> e nelle
+        <strong>specializzazioni</strong>. Per esempio, se fai anche unghie, scrivilo nella
+        descrizione della tua attività.
       </div>
 
       <div id="clientelaBox" hidden>
@@ -935,7 +918,7 @@ textarea{min-height:115px;padding-top:13px;resize:vertical;line-height:1.55}
 
       <div style="height:17px"></div>
       <label for="specializzazioni">Specializzazioni</label>
-      <input id="specializzazioni" type="text" placeholder="Es. balayage, manicure, laminazione ciglia, make-up sposa — separate da virgola">
+      <input id="specializzazioni" type="text" placeholder="Es. balayage, nail art, curly hair — separate da virgola">
     </section>
 
     <section class="section">
@@ -1410,7 +1393,6 @@ function applyExistingProfile(profile){
   });
 
   updateClientela();
-  updateEstetistaGuidance();
 
   const pubblico=String(profile.pubblico||"unisex");
   const pubblicoRadio=
@@ -1479,6 +1461,114 @@ const categoryInputs = [
   ...document.querySelectorAll('#categories input[type="checkbox"]')
 ];
 
+const parrucchiereInput=
+  categoryInputs.find(input=>input.value==="Parrucchiere");
+
+const barbiereInput=
+  categoryInputs.find(input=>input.value==="Barbiere");
+
+const estetistaInput=
+  categoryInputs.find(input=>input.value==="Estetista");
+
+const estetistaGuidance=
+  document.getElementById("estetistaGuidance");
+
+function normalizeCategorySelection(changedInput=null){
+  const checked=
+    categoryInputs.filter(input=>input.checked);
+
+  if(changedInput?.checked){
+    const value=
+      changedInput.value;
+
+    if(
+      value==="Parrucchiere" ||
+      value==="Barbiere"
+    ){
+      categoryInputs.forEach(input=>{
+        if(
+          input.value!=="Parrucchiere" &&
+          input.value!=="Barbiere"
+        ){
+          input.checked=false;
+        }
+      });
+    }else{
+      categoryInputs.forEach(input=>{
+        if(input!==changedInput){
+          input.checked=false;
+        }
+      });
+    }
+
+    return;
+  }
+
+  // Normalizza eventuali vecchi profili con più categorie.
+  if(checked.length>1){
+    const hasParrucchiere=
+      checked.some(input=>input.value==="Parrucchiere");
+
+    const hasBarbiere=
+      checked.some(input=>input.value==="Barbiere");
+
+    if(hasParrucchiere && hasBarbiere){
+      categoryInputs.forEach(input=>{
+        if(
+          input.value!=="Parrucchiere" &&
+          input.value!=="Barbiere"
+        ){
+          input.checked=false;
+        }
+      });
+    }else{
+      const keep=
+        checked[0];
+
+      categoryInputs.forEach(input=>{
+        input.checked=
+          input===keep;
+      });
+    }
+  }
+}
+
+function updateEstetistaGuidance(){
+  if(!estetistaGuidance){
+    return;
+  }
+
+  estetistaGuidance.hidden=
+    !Boolean(
+      estetistaInput?.checked
+    );
+}
+
+function applyBarbiereAudienceRule(){
+  const donnaRadio=
+    clientelaBox.querySelector(
+      'input[name="pubblico"][value="donna"]'
+    );
+
+  const donnaSelected=
+    Boolean(
+      parrucchiereInput?.checked &&
+      donnaRadio?.checked
+    );
+
+  if(
+    donnaSelected &&
+    barbiereInput?.checked
+  ){
+    barbiereInput.checked=false;
+  }
+
+  if(barbiereInput){
+    barbiereInput.disabled=
+      donnaSelected;
+  }
+}
+
 function clientelaMode(){
   const categories = getCategories();
 
@@ -1490,19 +1580,21 @@ function clientelaMode(){
 function automaticAudience(categories){
   const list=Array.isArray(categories) ? categories : [];
 
-  if(list.includes("Barbiere")){
-    return "uomo";
-  }
-
-  if(
+  const showDonna =
     list.includes("Estetista") ||
     list.includes("Nail Artist") ||
     list.includes("Lash Maker") ||
     list.includes("Make-up") ||
-    list.includes("Benessere")
-  ){
-    return "donna";
-  }
+    list.includes("Benessere");
+
+  const showUomo =
+    list.includes("Barbiere") ||
+    list.includes("Estetista") ||
+    list.includes("Benessere");
+
+  if(showDonna && showUomo)return "unisex";
+  if(showDonna)return "donna";
+  if(showUomo)return "uomo";
 
   return "unisex";
 }
@@ -1529,45 +1621,30 @@ function updateClientela(){
       radio.required = false;
     });
   }
-}
 
-const estetistaGuidance =
-  document.getElementById("estetistaGuidance");
-
-function updateEstetistaGuidance(){
-  const estetistaSelected =
-    categoryInputs.some(
-      input =>
-        input.value === "Estetista" &&
-        input.checked
-    );
-
-  estetistaGuidance.hidden =
-    !estetistaSelected;
-}
-
-function enforcePrimaryCategory(changedInput){
-  if(changedInput.checked){
-    categoryInputs.forEach(input=>{
-      if(input !== changedInput){
-        input.checked=false;
-      }
-    });
-  }
-
-  updateClientela();
-  updateEstetistaGuidance();
+  applyBarbiereAudienceRule();
 }
 
 categoryInputs.forEach(input => {
-  input.addEventListener(
-    "change",
-    ()=>enforcePrimaryCategory(input)
-  );
+  input.addEventListener("change",()=>{
+    normalizeCategorySelection(input);
+    updateEstetistaGuidance();
+    updateClientela();
+  });
 });
 
-updateClientela();
+clientelaBox
+  .querySelectorAll('input[name="pubblico"]')
+  .forEach(radio=>{
+    radio.addEventListener("change",()=>{
+      applyBarbiereAudienceRule();
+      updateEstetistaGuidance();
+    });
+  });
+
+normalizeCategorySelection();
 updateEstetistaGuidance();
+updateClientela();
 
 const addressFields = [
   document.getElementById("indirizzo"),
@@ -2139,6 +2216,9 @@ async function init(){
 
     if(profile){
       applyExistingProfile(profile);
+      normalizeCategorySelection();
+      updateEstetistaGuidance();
+      updateClientela();
     }
   }
 }
