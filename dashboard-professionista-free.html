@@ -1261,16 +1261,16 @@
               <div class="detail-value" id="detailPhone">—</div>
             </div>
             <div class="detail">
-              <div class="detail-label">Email pubblica</div>
-              <div class="detail-value" id="detailEmail">—</div>
+              <div class="detail-label">TikTok</div>
+              <div class="detail-value" id="detailTikTok">—</div>
             </div>
             <div class="detail">
               <div class="detail-label">Indirizzo</div>
               <div class="detail-value" id="detailAddress">—</div>
             </div>
             <div class="detail">
-              <div class="detail-label">Clientela</div>
-              <div class="detail-value" id="detailAudience">—</div>
+              <div class="detail-label">Facebook</div>
+              <div class="detail-value" id="detailFacebook">—</div>
             </div>
             <div class="detail">
               <div class="detail-label">Instagram</div>
@@ -2182,14 +2182,14 @@
       document.getElementById("detailPhone").textContent=
         profile.telefono || "—";
 
-      document.getElementById("detailEmail").textContent=
-        profile.email || "—";
+      document.getElementById("detailTikTok").textContent=
+        profile.tiktok || "—";
 
       document.getElementById("detailAddress").textContent=
         fullAddress(profile) || "—";
 
-      document.getElementById("detailAudience").textContent=
-        audienceLabel(profile);
+      document.getElementById("detailFacebook").textContent=
+        profile.facebook || "—";
 
       document.getElementById("detailInstagram").textContent=
         profile.instagram || "—";
