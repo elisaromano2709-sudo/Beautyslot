@@ -815,6 +815,36 @@ dialog::backdrop{background:rgba(74,67,71,.22)}
   #agendaRemovalDialog .modal{padding:23px 19px}
   #agendaRemovalDialog h3{font-size:24px}
 }
+
+/* Avviso di disdetta, non blocca il calendario. */
+.agenda-notice{
+  position:fixed;
+  z-index:1000;
+  bottom:24px;
+  left:50%;
+  width:max-content;
+  max-width:min(480px,calc(100% - 32px));
+  padding:13px 20px;
+  transform:translate(-50%,8px);
+  opacity:0;
+  pointer-events:none;
+  border:1px solid var(--line);
+  border-radius:17px;
+  background:#fff;
+  box-shadow:0 10px 32px rgba(111,101,112,.13);
+  color:var(--rose-dark);
+  font-size:12px;
+  line-height:1.55;
+  text-align:center;
+  transition:opacity .2s ease,transform .2s ease;
+}
+.agenda-notice.visible{
+  opacity:1;
+  transform:translate(-50%,0);
+}
+@media(prefers-reduced-motion:reduce){
+  .agenda-notice{transition:none}
+}
 </style>
 </head>
 
@@ -1116,6 +1146,8 @@ dialog::backdrop{background:rgba(74,67,71,.22)}
     </div>
   </div>
 </dialog>
+
+<div id="agendaNotice" class="agenda-notice" role="status" aria-atomic="true"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
@@ -2240,12 +2272,7 @@ async function cancelClientBookingByProfessional(id){
   await loadAgenda();
   renderAll();
 
-  alert(
-    "Appuntamento disdetto. " +
-    "Il cliente è stato avvisato automaticamente via email."
-  );
-
-  return true;
+  return data;
 }
 
 async function deleteAgendaEvent(id){
@@ -2344,6 +2371,20 @@ const agendaRemovalConfirm=document.getElementById("agendaRemovalConfirm");
 let pendingAgendaRemoval=null;
 let agendaRemovalBusy=false;
 
+const agendaNotice=document.getElementById("agendaNotice");
+let agendaNoticeTimer=null;
+
+function showAgendaNotice(message){
+  clearTimeout(agendaNoticeTimer);
+  agendaNotice.textContent=message;
+  agendaNotice.classList.add("visible");
+  agendaNoticeTimer=setTimeout(()=>{
+    agendaNotice.classList.remove("visible");
+    agendaNotice.textContent="";
+    agendaNoticeTimer=null;
+  },5500);
+}
+
 function openAgendaRemoval(id,isClientBooking){
   if(agendaRemovalDialog.open || agendaRemovalBusy)return;
 
@@ -2401,9 +2442,11 @@ agendaRemovalConfirm.addEventListener("click",async()=>{
   agendaRemovalCancel.disabled=true;
   agendaRemovalConfirm.textContent="Attendi…";
 
+  let cancellationResult=null;
+
   try{
     if(action.isClientBooking){
-      await cancelClientBookingByProfessional(action.id);
+      cancellationResult=await cancelClientBookingByProfessional(action.id);
     }else{
       await deleteAgendaEvent(action.id);
     }
@@ -2416,6 +2459,14 @@ agendaRemovalConfirm.addEventListener("click",async()=>{
     agendaRemovalConfirm.disabled=false;
     agendaRemovalCancel.disabled=false;
     if(agendaRemovalDialog.open)agendaRemovalDialog.close();
+  }
+
+  if(cancellationResult?.ok){
+    showAgendaNotice(
+      cancellationResult.email_sent===true
+        ? "Appuntamento disdetto. Email inviata al cliente."
+        : "Appuntamento disdetto. Invio della notifica email non confermato."
+    );
   }
 });
 
