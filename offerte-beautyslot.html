@@ -332,7 +332,7 @@
         </div>
       </div>
 
-      <a class="back-button" href="dashboard-professionista-free.html">
+      <a class="back-button" id="dashboardBackLink" href="login.html">
         Torna alla dashboard
       </a>
     </div>
@@ -429,6 +429,81 @@
 
   </main>
 
+
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    (function(){
+      const link=document.getElementById("dashboardBackLink");
+      const fallback="login.html";
+      let sb;
+
+      async function resolveDashboard(){
+        try{
+          if(!window.supabase) return fallback;
+
+          if(!sb){
+            sb=window.supabase.createClient(
+              "https://kfhjydwgjtiyjdkedvrp.supabase.co",
+              "sb_publishable_BueoI4fhTcQCdkaGnrtk9g_A0cJRkh7",
+              {auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}}
+            );
+          }
+
+          const {data:authData,error:authError}=await sb.auth.getUser();
+          if(authError || !authData?.user) return fallback;
+
+          const {data:profile,error:profileError}=await sb
+            .from("beautyslot_professionisti")
+            .select("piano")
+            .eq("user_id",authData.user.id)
+            .maybeSingle();
+
+          if(profileError || !profile) return fallback;
+
+          const piano=String(profile.piano || "").trim().toLowerCase();
+          if(piano==="start") return "dashboard-professionista-start.html";
+          if(piano==="free") return "dashboard-professionista-free.html";
+
+          return fallback;
+        }catch(error){
+          return fallback;
+        }
+      }
+
+      let destination;
+      let checking=false;
+
+      function refreshDestination(){
+        link.href=fallback;
+        checking=true;
+        const request=resolveDashboard();
+        destination=request;
+        request.then(function(url){
+          if(destination===request){
+            link.href=url;
+            checking=false;
+          }
+        });
+        return request;
+      }
+
+      refreshDestination();
+
+      link.addEventListener("click",async function(event){
+        if(event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+
+        // Rilegge il piano se la prima verifica si è già conclusa.
+        const url=await (checking ? destination : refreshDestination());
+        window.location.assign(url);
+      });
+
+      window.addEventListener("pageshow",function(event){
+        if(event.persisted) refreshDestination();
+      });
+    })();
+  </script>
 
 </body>
 </html>
