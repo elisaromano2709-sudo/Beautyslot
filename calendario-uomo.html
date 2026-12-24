@@ -56,6 +56,15 @@
       gap:0;border:1px solid var(--line);border-top:0;border-radius:0 0 28px 28px;
       overflow:hidden;background:rgba(255,255,255,.66)
     }
+    .layout[hidden]{display:none !important}
+    .hero.calendar-locked{border-radius:28px}
+    .calendar-return{
+      display:inline-flex;align-items:center;justify-content:center;
+      margin-top:18px;padding:12px 20px;border:1px solid var(--line);
+      border-radius:999px;background:var(--white);color:var(--accent-dark);
+      font-size:12px;font-weight:600;cursor:pointer
+    }
+    .calendar-return[hidden]{display:none !important}
     .main{
       min-width:0;
       padding:28px;
@@ -368,13 +377,14 @@
   </header>
 
   <main class="page">
-    <section class="hero">
+    <section class="hero calendar-locked" id="calendarHero">
       <div class="kicker">Prenotazione online</div>
       <h1 id="salonName">Calendario Beautyslot</h1>
-      <div class="subtitle">Scegli trattamento, giorno e orario disponibile.</div>
+      <div class="subtitle" id="calendarAccessMessage" role="status" aria-live="polite">Verifica del calendario in corso…</div>
+      <button class="calendar-return" id="calendarReturn" type="button" hidden>Torna indietro</button>
     </section>
 
-    <section class="layout">
+    <section class="layout" id="calendarLayout" hidden>
       <div class="main">
         <h2 class="section-title">1. Scegli il trattamento</h2>
         <p class="treatment-help">Apri una sezione e scegli uno o più servizi compatibili.</p>
@@ -484,12 +494,13 @@
       "hairman-02": {name:"Man Style Studio", category:"Parrucchiere"}
     };
     const params = new URLSearchParams(window.location.search);
-    const salonId = params.get("id") || "barber-01";
+    const salonId = params.get("id") || "";
     let salon = SALONS[salonId] || SALONS["barber-01"];
-    let professionalUserId =
-      salonId.startsWith("free-")
-        ? salonId.replace(/^free-/,"")
+    const professionalUserId =
+      /^free-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(salonId)
+        ? salonId.replace(/^free-/i,"")
         : null;
+    let calendarAllowed = false;
 
     const SERVICES_BY_CATEGORY = {
       "Barbiere": [
@@ -561,12 +572,16 @@
     let DYNAMIC_GROUP_ORDER = [];
 
 
-    document.getElementById("salonName").textContent = salon.name;
-    document.getElementById("sumSalon").textContent = salon.name;
-
-    document.getElementById("backButton").addEventListener("click", () => {
+    function returnFromCalendar(){
+      if(!professionalUserId){
+        window.location.href = "./uomo.html";
+        return;
+      }
       window.location.href = "./salone-uomo.html?id=" + encodeURIComponent(salonId);
-    });
+    }
+
+    document.getElementById("backButton").addEventListener("click", returnFromCalendar);
+    document.getElementById("calendarReturn").addEventListener("click", returnFromCalendar);
 
     const servicesBox = document.getElementById("services");
     const daysBox = document.getElementById("days");
@@ -714,23 +729,56 @@
       return SERVICES.length > 0;
     }
 
-    async function loadDynamicProfessional(){
-      if(!professionalUserId) return;
+    function blockCalendar(message){
+      calendarAllowed = false;
+      document.getElementById("calendarLayout").hidden = true;
+      document.getElementById("calendarHero").classList.add("calendar-locked");
+      document.getElementById("salonName").textContent = "Calendario non disponibile";
+      document.getElementById("calendarAccessMessage").textContent = message;
+      document.getElementById("calendarReturn").hidden = false;
+      document.getElementById("bookButton").disabled = true;
+    }
 
-      const { data:item, error } = await authClient
-        .from("beautyslot_professionisti")
-        .select("user_id,nome_attivita,categorie,piano,calendario_attivo,pubblicato")
-        .eq("user_id", professionalUserId)
-        .eq("pubblicato", true)
-        .maybeSingle();
-
-      if(error || !item){
-        console.warn(
-          "Professionista non caricato nel calendario:",
-          error?.message || "profilo assente"
-        );
-        return;
+    async function checkCalendarAccess(){
+      if(!professionalUserId){
+        return {ok:false, message:"Non è disponibile un calendario per questo salone."};
       }
+
+      try{
+        const { data:item, error } = await authClient
+          .from("beautyslot_professionisti")
+          .select("user_id,nome_attivita,categorie,piano,calendario_attivo,pubblicato")
+          .eq("user_id", professionalUserId)
+          .eq("pubblicato", true)
+          .maybeSingle();
+
+        if(error){
+          return {ok:false, message:"Non è stato possibile verificare il calendario. Riprova tra poco."};
+        }
+
+        if(!item || item.pubblicato !== true){
+          return {ok:false, message:"Questo salone non è disponibile per le prenotazioni online."};
+        }
+
+        const plan = String(item.piano || "").trim().toLowerCase();
+        if(!plan || plan === "free" || item.calendario_attivo !== true){
+          return {ok:false, message:"Questo salone non ha il calendario Beautyslot attivo."};
+        }
+
+        return {ok:true, item};
+      }catch(error){
+        return {ok:false, message:"Non è stato possibile verificare il calendario. Riprova tra poco."};
+      }
+    }
+
+    async function loadDynamicProfessional(){
+      const access = await checkCalendarAccess();
+      if(!access.ok){
+        blockCalendar(access.message);
+        return false;
+      }
+
+      const item = access.item;
 
       salon = {
         ...salon,
@@ -753,6 +801,7 @@
 
       document.getElementById("salonName").textContent = salon.name;
       document.getElementById("sumSalon").textContent = salon.name;
+      return true;
     }
 
     async function refreshRemoteCalendarData(){
@@ -832,10 +881,11 @@
     }
 
     async function saveBookingToSupabase(user, bookingName, bookedTime, bookedEnd){
-      if(!professionalUserId){
-        return { ok:true, demo:true };
+      if(!professionalUserId || !calendarAllowed){
+        return {ok:false, message:"Questo salone non ha il calendario Beautyslot attivo."};
       }
 
+      // La verifica definitiva viene comunque eseguita da Supabase al salvataggio.
       const payload={
         professionista_user_id:professionalUserId,
         cliente_user_id:user.id,
@@ -865,6 +915,12 @@
         .single();
 
       if(error){
+        // Una disattivazione avvenuta dopo l'apertura invalida il calendario.
+        const access = await checkCalendarAccess();
+        if(!access.ok){
+          blockCalendar(access.message);
+          return {ok:false, message:access.message};
+        }
         await refreshRemoteCalendarData();
 
         const occupied =
@@ -1752,6 +1808,7 @@
     function updateBookButton(){
       const bookingName = bookingNameInput.value.trim();
       bookButton.disabled = !(
+        calendarAllowed &&
         selectedServices.length &&
         selectedDate &&
         selectedTime &&
@@ -1831,6 +1888,7 @@
     }
 
     bookButton.addEventListener("click", async () => {
+      if(!calendarAllowed) return;
       const bookingName = bookingNameInput.value.trim();
 
       if(!(
@@ -1839,6 +1897,12 @@
         selectedTime &&
         bookingName
       )) return;
+
+      const access = await checkCalendarAccess();
+      if(!access.ok){
+        blockCalendar(access.message);
+        return;
+      }
 
       /*
         L'utente può esplorare liberamente salone, servizi, calendario
@@ -1980,11 +2044,22 @@
     });
 
     async function initCalendar(){
-      await loadDynamicProfessional();
-      await refreshRemoteCalendarData();
-      renderServices();
-      renderMonth();
-      renderTimes();
+      try{
+        if(!await loadDynamicProfessional()) return;
+        await refreshRemoteCalendarData();
+
+        calendarAllowed = true;
+        renderServices();
+        renderMonth();
+        renderTimes();
+
+        document.getElementById("calendarHero").classList.remove("calendar-locked");
+        document.getElementById("calendarAccessMessage").textContent = "Scegli trattamento, giorno e orario disponibile.";
+        document.getElementById("calendarLayout").hidden = false;
+        updateBookButton();
+      }catch(error){
+        blockCalendar("Non è stato possibile caricare il calendario. Riprova tra poco.");
+      }
     }
 
     initCalendar();
