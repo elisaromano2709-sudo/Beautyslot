@@ -1367,7 +1367,8 @@ function prettyServiceGroup(value){
     .replace(/(^|\s)\S/g,char=>char.toUpperCase());
 }
 
-function escapeLegendHtml(value){
+// Protegge testo e attributi HTML dinamici senza alterare i dati salvati.
+function escapeHtml(value){
   return String(value ?? "")
     .replaceAll("&","&amp;")
     .replaceAll("<","&lt;")
@@ -1440,7 +1441,7 @@ function eventServiceGroups(event){
 
   (event.services || []).forEach(service=>{
     const group=
-      normalizeServiceGroup(service.group);
+      normalizeServiceGroup(service?.group);
 
     if(
       group &&
@@ -1663,9 +1664,9 @@ function renderServiceLegend(){
       <div class="legend-service-item">
         <span
           class="legend-service-color"
-          style="background:${serviceGroupColor(group)}"
+          style="background:${escapeHtml(serviceGroupColor(group))}"
         ></span>
-        <span>${escapeLegendHtml(prettyServiceGroup(group))}</span>
+        <span>${escapeHtml(prettyServiceGroup(group))}</span>
       </div>
     `).join("");
 }
@@ -1943,22 +1944,22 @@ function renderBooking(event){
   return `
     <div
       class="booking ${event.type!=="prenotazione" && event.type!=="appuntamento" ? "block" : ""} ${colored ? "service-colored" : ""}"
-      style="${bookingStyle(event)}"
+      style="${escapeHtml(bookingStyle(event))}"
     >
-      <strong>${timeText}${event.client ? " · "+event.client : ""}</strong>
-      ${detail}
+      <strong>${escapeHtml(timeText + (event.client ? " · "+event.client : ""))}</strong>
+      ${escapeHtml(detail)}
       ${
         event.type==="prenotazione"
           ? `<button
                class="event-delete"
                type="button"
-               data-cancel-client-booking="${event.id}"
+               data-cancel-client-booking="${escapeHtml(event.id)}"
                title="Disdici appuntamento cliente"
              >×</button>`
           : `<button
                class="event-delete"
                type="button"
-               data-delete-event="${event.id}"
+               data-delete-event="${escapeHtml(event.id)}"
                title="Elimina"
              >×</button>`
       }
@@ -2054,8 +2055,8 @@ function renderMonth(){
           dayEvents.slice(0,2).map(e=>`
             <span
               class="month-event-mini"
-              style="${bookingStyle(e)}"
-            >${eventLabel(e)}</span>
+              style="${escapeHtml(bookingStyle(e))}"
+            >${escapeHtml(eventLabel(e))}</span>
           `).join("")
         }</div>` : ""}
       </div>
@@ -2108,15 +2109,15 @@ function renderSelectedDayPanel(){
 
   selectedDayList.innerHTML=list.map(e=>`
     <div class="today-item">
-      <div class="time-label">${e.type==="assenza" ? "Tutto il giorno" : e.start}</div>
-      <strong>${eventLabel(e)}</strong>
-      <span>${
+      <div class="time-label">${escapeHtml(e.type==="assenza" ? "Tutto il giorno" : e.start)}</div>
+      <strong>${escapeHtml(eventLabel(e))}</strong>
+      <span>${escapeHtml(
         e.type==="prenotazione"
           ? `Prenotazione cliente · ${e.service || "Servizio"}`
           : e.type==="appuntamento"
             ? `${e.service || "Appuntamento"}${e.duration ? " · "+e.duration+" min" : ""}`
             : (e.end ? `Fino alle ${e.end}` : "")
-      }</span>
+      )}</span>
     </div>
   `).join("");
 }
