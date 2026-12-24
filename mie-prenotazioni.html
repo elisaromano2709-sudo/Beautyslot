@@ -189,6 +189,8 @@
     let activeBooking = null;
     let currentUser = null;
     let bookingsChannel = null;
+    let bookingsChannelUserId = null;
+    let bookingsLoadVersion = 0;
 
     function formatDate(value){
       if(!value){
@@ -398,80 +400,8 @@
       return card;
     }
 
-    function sessionFallbackBooking(){
-      const currentRaw=
-        sessionStorage.getItem(
-          bookingStorageKey
-        );
-
-      const legacyRaw=
-        sessionStorage.getItem(
-          "beautyslot_last_booking"
-        );
-
-      const candidates=
-        [
-          currentRaw,
-          legacyRaw
-        ].filter(Boolean);
-
-      for(const raw of candidates){
-        try{
-          const booking=
-            JSON.parse(raw);
-
-          const explicitTheme=
-            booking?.tema ||
-            booking?.gender ||
-            "";
-
-          if(
-            explicitTheme &&
-            explicitTheme !== tema
-          ){
-            continue;
-          }
-
-          return {
-            id:null,
-            source:"session",
-            salon:
-              booking.salon ||
-              "",
-            service:
-              booking.service ||
-              "",
-            date:
-              booking.date ||
-              "",
-            time:
-              booking.time ||
-              "",
-            lat:
-              booking.lat ??
-              booking.latitude,
-            lng:
-              booking.lng ??
-              booking.longitude,
-            address:
-              booking.address ||
-              "",
-            raw:raw
-          };
-        }catch(error){
-          console.warn(
-            "Beautyslot prenotazione sessione:",
-            error
-          );
-        }
-      }
-
-      return null;
-    }
-
     async function loadBookings(){
-      bookingsList.innerHTML=
-        "";
+      const loadVersion=++bookingsLoadVersion;
 
       const {
         data:{user},
@@ -479,30 +409,22 @@
       }=
         await sb.auth.getUser();
 
-      currentUser=
-        user ||
-        null;
+      if(loadVersion!==bookingsLoadVersion)return;
 
-      if(
-        userError ||
-        !currentUser
-      ){
-        const fallback=
-          sessionFallbackBooking();
+      const previousUserId=currentUser?.id;
+      currentUser=userError ? null : (user || null);
 
-        if(fallback){
-          bookingsList.appendChild(
-            bookingCard(fallback)
-          );
-          emptyBox.style.display=
-            "none";
-        }else{
-          emptyBox.textContent=
-            "Accedi al tuo account per vedere le tue prenotazioni.";
-          emptyBox.style.display=
-            "block";
-        }
+      if(previousUserId!==currentUser?.id){
+        bookingsList.replaceChildren();
+      }
 
+      if(!currentUser){
+        // Non mostrare copie locali: non sono verificabili e possono
+        // appartenere a un altro account o a una prenotazione annullata.
+        bookingsList.replaceChildren();
+        emptyBox.textContent=
+          "Accedi al tuo account per vedere le tue prenotazioni.";
+        emptyBox.style.display="block";
         return;
       }
 
@@ -538,34 +460,26 @@
             {ascending:true}
           );
 
+      if(loadVersion!==bookingsLoadVersion)return;
+
       if(error){
         console.error(
           "Beautyslot mie prenotazioni:",
           error
         );
-
-        const fallback=
-          sessionFallbackBooking();
-
-        if(fallback){
-          bookingsList.appendChild(
-            bookingCard(fallback)
-          );
-          emptyBox.style.display=
-            "none";
-        }else{
-          emptyBox.textContent=
-            "Non riesco a caricare le prenotazioni in questo momento.";
-          emptyBox.style.display=
-            "block";
-        }
-
+        bookingsList.replaceChildren();
+        emptyBox.textContent=
+          "Non riesco a caricare le prenotazioni in questo momento.";
+        emptyBox.style.display="block";
         return;
       }
 
       const themeRows=
         (rows || [])
           .filter(row=>{
+            if(String(row.stato || "").trim().toLowerCase()==="annullata"){
+              return false;
+            }
             if(
               row.tema === "donna" ||
               row.tema === "uomo"
@@ -579,20 +493,10 @@
           });
 
       if(!themeRows.length){
-        const fallback=
-          sessionFallbackBooking();
-
-        if(fallback){
-          bookingsList.appendChild(
-            bookingCard(fallback)
-          );
-          emptyBox.style.display=
-            "none";
-        }else{
-          emptyBox.style.display=
-            "block";
-        }
-
+        bookingsList.replaceChildren();
+        emptyBox.textContent=
+          "Non ci sono ancora prenotazioni associate al tuo account.";
+        emptyBox.style.display="block";
         return;
       }
 
@@ -630,6 +534,8 @@
               professionalIds
             );
 
+        if(loadVersion!==bookingsLoadVersion)return;
+
         if(professionalsError){
           console.warn(
             "Dati saloni per prenotazioni:",
@@ -647,6 +553,10 @@
             item;
         });
       }
+
+      if(loadVersion!==bookingsLoadVersion)return;
+
+      const bookingCards=document.createDocumentFragment();
 
       themeRows.forEach(row=>{
         const professional=
@@ -693,26 +603,29 @@
             address
         };
 
-        bookingsList.appendChild(
+        bookingCards.appendChild(
           bookingCard(
             booking
           )
         );
       });
 
+      bookingsList.replaceChildren(bookingCards);
+
       emptyBox.style.display=
         "none";
     }
 
     function subscribeBookingsRealtime(){
-      if(!currentUser){
-        return;
+      if(bookingsChannel && bookingsChannelUserId!==currentUser?.id){
+        sb.removeChannel(bookingsChannel);
+        bookingsChannel=null;
+        bookingsChannelUserId=null;
       }
 
-      if(bookingsChannel){
-        return;
-      }
+      if(!currentUser || bookingsChannel)return;
 
+      bookingsChannelUserId=currentUser.id;
       bookingsChannel=
         sb
           .channel(
@@ -905,13 +818,29 @@
       subscribeBookingsRealtime();
     }
 
+    // Aggiorna anche quando si ritorna alla pagina (es. da un altro dispositivo
+    // o dopo una disdetta del professionista). Il controllo periodico visibile
+    // è un supporto se il canale Realtime non consegna immediatamente l'evento.
+    document.addEventListener("visibilitychange",()=>{
+      if(document.visibilityState==="visible")initBookingsPage();
+    });
+
+    window.addEventListener("pageshow",event=>{
+      if(event.persisted)initBookingsPage();
+    });
+
+    const bookingsRefreshTimer=window.setInterval(()=>{
+      if(document.visibilityState==="visible" && currentUser){
+        initBookingsPage();
+      }
+    },30000);
+
     window.addEventListener(
       "beforeunload",
       ()=>{
+        window.clearInterval(bookingsRefreshTimer);
         if(bookingsChannel){
-          sb.removeChannel(
-            bookingsChannel
-          );
+          sb.removeChannel(bookingsChannel);
         }
       }
     );
