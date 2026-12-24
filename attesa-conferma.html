@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="referrer" content="no-referrer">
   <title>Beautyslot — Controlla la tua email</title>
   <meta name="description" content="Conferma il tuo indirizzo email per completare la registrazione a Beautyslot.">
 
@@ -170,7 +171,6 @@
       font-weight:600;
     }
 
-
     .small{
       margin:20px auto 0;
       max-width:440px;
@@ -178,6 +178,20 @@
       line-height:1.6;
       color:#a18e91;
     }
+
+    .login-link{
+      display:inline-block;
+      margin:18px auto 0;
+      color:var(--rose-dark);
+      font-size:13px;
+      font-weight:600;
+      text-decoration:underline;
+      text-underline-offset:3px;
+    }
+
+    [hidden]{display:none!important}
+    .confirmed .mail-icon::after{animation:none}
+    @media(prefers-reduced-motion:reduce){.mail-icon::after{animation:none}}
 
     @media(max-width:560px){
       body{
@@ -213,37 +227,40 @@
       <div class="brand-tag">Book beauty. Your way.</div>
     </header>
 
-    <section class="card">
+    <section class="card" id="confirmationCard" aria-live="polite">
 
       <div class="mail-icon" aria-hidden="true">
-        <svg viewBox="0 0 24 24">
+        <svg viewBox="0 0 24 24" id="statusIcon">
           <rect x="3.5" y="5.5" width="17" height="13" rx="2"></rect>
           <path d="M5 8l7 5 7-5"></path>
         </svg>
       </div>
 
-      <div class="kicker">Registrazione completata</div>
+      <div class="kicker" id="statusKicker">Registrazione completata</div>
 
-      <h1>Controlla la tua email</h1>
+      <h1 id="statusTitle">Controlla la tua email</h1>
 
-      <p class="intro">
+      <p class="intro" id="statusIntro">
         Ti abbiamo inviato una email di conferma.
         Aprila e premi il pulsante di verifica per completare la registrazione a Beautyslot.
       </p>
 
       <div class="notice">
-        <strong>Puoi restare su questa pagina.</strong><br>
-        Dopo aver confermato l'indirizzo email dal messaggio ricevuto,
-        entrerai nel percorso Beautyslot previsto per il tuo profilo.
+        <strong id="noticeTitle">Puoi restare su questa pagina.</strong><br>
+        <span id="noticeText">Dopo aver confermato l'indirizzo email, anche da un altro dispositivo,
+        entrerai automaticamente nel percorso Beautyslot previsto per il tuo profilo.</span>
       </div>
 
-      <p class="small">
+      <p class="small" id="statusSmall">
         Se non trovi subito il messaggio, controlla anche la cartella Spam o Posta indesiderata.
       </p>
+
+      <a class="login-link" id="loginLink" href="login.html" hidden>Accedi al tuo account</a>
 
     </section>
 
   </main>
+
   <script>
     (function preservePendingBooking(){
       const sessionPending=
@@ -270,6 +287,257 @@
         );
       }
     })();
+  </script>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    (async function confirmationFlow(){
+      "use strict";
+      const SUPABASE_URL = "https://kfhjydwgjtiyjdkedvrp.supabase.co";
+      const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_BueoI4fhTcQCdkaGnrtk9g_A0cJRkh7";
+      const KEY = "beautyslot_signup_confirmation";
+      const params = new URLSearchParams(location.search);
+      const fragments = new URLSearchParams(location.hash.slice(1));
+      const attemptId = params.get("tentativo");
+      const code = params.get("code");
+      const validId = value => typeof value === "string" &&
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+      const validCode = value => typeof value === "string" &&
+        /^[A-Za-z0-9._~-]{16,512}$/.test(value);
+
+      const el = id => document.getElementById(id);
+      const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+      let pending = null;
+
+      function showStatus(options){
+        el("statusKicker").textContent = options.kicker;
+        el("statusTitle").textContent = options.title;
+        el("statusIntro").textContent = options.intro;
+        el("noticeTitle").textContent = options.noticeTitle;
+        el("noticeText").textContent = options.noticeText;
+        el("statusSmall").textContent = options.small || "";
+        el("statusSmall").hidden = !options.small;
+        el("loginLink").hidden = !options.login;
+        el("confirmationCard").classList.toggle("confirmed", !!options.confirmed);
+        if(options.confirmed){
+          el("statusIcon").innerHTML = '<path d="m5 12 4 4 10-10"></path>';
+        }
+      }
+
+      function manualLogin(message, confirmed = false){
+        showStatus({
+          kicker: confirmed ? "Verifica completata" : "Verifica email",
+          title: confirmed ? "Email confermata" : "Continua l'accesso",
+          intro: message,
+          noticeTitle: "Puoi entrare con il tuo account.",
+          noticeText: "Se non puoi proseguire dalla schermata di registrazione, accedi con l'email e la password che hai scelto.",
+          small: confirmed ? "" : "Se non hai ancora confermato l'email, apri prima il messaggio ricevuto.",
+          login: true,
+          confirmed
+        });
+      }
+
+      // Rimuovi subito dalla barra il codice di autorizzazione e gli eventuali
+      // parametri sensibili. Nessun access token o refresh token viene inoltrato.
+      if(code || location.hash || params.has("error") || params.has("token_hash")){
+        const safeUrl = new URL(location.pathname, location.origin);
+        if(validId(attemptId)) safeUrl.searchParams.set("tentativo", attemptId);
+        history.replaceState(null, "", safeUrl.pathname + safeUrl.search);
+      }
+
+      try{
+        const candidate = JSON.parse(sessionStorage.getItem(KEY) || "null");
+        if(candidate && validId(candidate.id) && candidate.id === attemptId &&
+           validId(candidate.userId) && /^[0-9a-f]{64}$/.test(candidate.secret || "") &&
+           Number.isFinite(candidate.expiresAt)){
+          pending = candidate;
+        }
+      }catch(_){ /* Nessun tentativo valido in questa scheda. */ }
+
+      const authError = params.get("error") || fragments.get("error");
+      if(authError){
+        manualLogin("Il link di conferma non è più valido o è già stato utilizzato.");
+        return;
+      }
+
+      if(!window.supabase){
+        manualLogin("Il servizio di autenticazione non è raggiungibile. Riprova tra poco.");
+        return;
+      }
+
+      const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+        auth: { flowType: "pkce", detectSessionInUrl: false }
+      });
+
+      async function finishOnOriginal(user){
+        if(!pending || !user || user.id !== pending.userId || !user.email_confirmed_at){
+          // Non si deve mai proseguire con una sessione di un altro account.
+          throw new Error("account non corrispondente");
+        }
+        const meta = user.user_metadata || {};
+        const nome = String(meta.nome || "");
+        const cognome = String(meta.cognome || "");
+        const fullName = String(meta.full_name || (nome + " " + cognome).trim());
+        localStorage.setItem("beautyslot_user_id", user.id);
+        localStorage.setItem("beautyslot_email", user.email || pending.email || "");
+        localStorage.setItem("beautyslot_nome", nome);
+        localStorage.setItem("beautyslot_cognome", cognome);
+        localStorage.setItem("beautyslot_full_name", fullName);
+        sessionStorage.setItem("beautyslot_tipo_utente", pending.tipo);
+
+        let next;
+        if(pending.tipo === "professionista"){
+          next = pending.piano === "free" ? "registrazione-azienda-free.html"
+            : pending.piano === "start" ? "registrazione-azienda-start.html" : "login.html";
+        }else{
+          next = pending.pendingBooking
+            ? "completa-prenotazione-cliente.html"
+            : "scelta-trattamenti.html";
+        }
+
+        showStatus({
+          kicker: "Verifica completata",
+          title: "Email confermata",
+          intro: "Il tuo account è pronto.",
+          noticeTitle: "Accesso completato.",
+          noticeText: "Stiamo aprendo Beautyslot.",
+          confirmed: true
+        });
+        // La sessione reale è già stata creata da Supabase. L'eventuale errore
+        // di pulizia non blocca l'accesso; il codice ha comunque una scadenza.
+        try{
+          await Promise.race([
+            client.rpc("beautyslot_finish_confirmation", {p_id:pending.id,p_secret:pending.secret}),
+            sleep(1500)
+          ]);
+        }catch(_){}
+        sessionStorage.removeItem(KEY);
+        location.replace(next);
+      }
+
+      async function exchangeOnOriginal(authCode){
+        const { data, error } = await client.auth.exchangeCodeForSession(authCode);
+        if(error || !data?.session) throw new Error("scambio non riuscito");
+        if(data.user?.id !== pending.userId || !data.user?.email_confirmed_at){
+          await client.auth.signOut({scope:"local"});
+          throw new Error("account non corrispondente");
+        }
+        await finishOnOriginal(data.user);
+      }
+
+      if(validId(attemptId) && validCode(code)){
+        if(pending && pending.expiresAt > Date.now()){
+          // Link aperto nella stessa scheda che ha iniziato la registrazione.
+          try{
+            await exchangeOnOriginal(code);
+          }catch(_){
+            manualLogin("Non è stato possibile completare l'accesso automatico. Se hai confermato l'email, accedi manualmente.");
+          }
+          return;
+        }
+
+        // Il link è stato aperto su un altro telefono, computer o scheda.
+        // Inoltriamo esclusivamente il codice PKCE, non la sessione.
+        for(let retry = 0; retry < 6; retry++){
+          try{
+            const { data, error } = await client.rpc("beautyslot_publish_confirmation", {
+              p_id:attemptId,p_code:code
+            });
+            if(!error && data === true){
+              showStatus({
+                kicker: "Verifica completata",
+                title: "Email confermata",
+                intro: "Il tuo indirizzo email è stato verificato correttamente.",
+                noticeTitle: "Torna al dispositivo iniziale.",
+                noticeText: "La schermata sulla quale hai iniziato la registrazione proseguirà automaticamente. Puoi chiudere questa pagina.",
+                confirmed: true
+              });
+              return;
+            }
+          }catch(_){}
+          if(retry < 5) await sleep(2000);
+        }
+        manualLogin("Non è stato possibile collegarsi al dispositivo iniziale. Se hai confermato l'email, puoi accedere manualmente da quel dispositivo.");
+        return;
+      }
+
+      if(code || params.has("token_hash") || fragments.has("access_token")){
+        // Flow email precedente o link non configurato per PKCE: mai
+        // scambiare o inviare credenziali di un'altra scheda.
+        manualLogin("Il collegamento utilizzato non è compatibile con l'accesso automatico. Se hai confermato l'email, puoi accedere manualmente.");
+        return;
+      }
+
+      if(!pending || Date.now() >= pending.expiresAt){
+        manualLogin("La schermata di registrazione non è più associata a una richiesta attiva.");
+        return;
+      }
+
+      // Ripresa in caso di ricaricamento dopo uno scambio già riuscito.
+      try{
+        const current = await client.auth.getSession();
+        if(current.data?.session?.user?.id === pending.userId){
+          const check = await client.auth.getUser();
+          if(!check.error && check.data?.user?.id === pending.userId && check.data.user.email_confirmed_at){
+            await finishOnOriginal(check.data.user);
+            return;
+          }
+        }
+      }catch(_){}
+
+      // Registra (o recupera) la transazione anche se la prima richiesta,
+      // durante la registrazione, non è arrivata al database.
+      let ready = false;
+      for(let retry = 0; retry < 3; retry++){
+        try{
+          const init = await client.rpc("beautyslot_begin_confirmation", {
+            p_id:pending.id,p_user_id:pending.userId,p_secret:pending.secret
+          });
+          if(!init.error && init.data === true){ ready=true; break; }
+        }catch(_){}
+        if(retry < 2) await sleep(1800);
+      }
+
+      if(!ready){
+        manualLogin("Il collegamento automatico con la schermata di attesa non è disponibile. Conferma comunque l'email e poi accedi.");
+        return;
+      }
+
+      // Interrogazioni non concorrenti, senza tentare ripetutamente il login.
+      let errors = 0;
+      while(Date.now() < pending.expiresAt){
+        try{
+          const result = await client.rpc("beautyslot_read_confirmation", {
+            p_id:pending.id,p_secret:pending.secret
+          });
+          if(result.error) throw new Error("rete");
+          errors = 0;
+          if(validCode(result.data)){
+            try{
+              await exchangeOnOriginal(result.data);
+            }catch(_){
+              manualLogin("L'email è stata verificata, ma la sessione automatica è scaduta o non è più disponibile.",true);
+            }
+            return;
+          }
+        }catch(_){
+          errors++;
+          if(errors >= 5){
+            manualLogin("Il collegamento è momentaneamente indisponibile. Dopo aver confermato l'email, puoi accedere manualmente.");
+            return;
+          }
+        }
+        await sleep(errors ? 8000 : 4000);
+      }
+
+      sessionStorage.removeItem(KEY);
+      manualLogin("Il tempo di attesa è terminato. Se hai confermato l'email, puoi entrare con il tuo account.");
+    })().catch(function(){
+      document.getElementById("statusTitle").textContent = "Continua l'accesso";
+      document.getElementById("noticeTitle").textContent = "Verifica l'email ricevuta.";
+      document.getElementById("noticeText").textContent = "Se hai già confermato l'indirizzo, accedi con le tue credenziali.";
+      document.getElementById("loginLink").hidden = false;
+    });
   </script>
 </body>
 </html>

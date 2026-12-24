@@ -717,7 +717,8 @@
 
     const supabaseClient = supabase.createClient(
       SUPABASE_URL,
-      SUPABASE_PUBLISHABLE_KEY
+      SUPABASE_PUBLISHABLE_KEY,
+      { auth: { flowType: "pkce", detectSessionInUrl: false } }
     );
 
     const params = new URLSearchParams(window.location.search);
@@ -767,10 +768,22 @@
       return null;
     }
 
-    function clientRedirectUrl(pendingBooking){
-      return pendingBooking
-        ? "https://beauty-slot.it/completa-prenotazione-cliente.html"
-        : "https://beauty-slot.it/scelta-trattamenti.html";
+    const CONFIRMATION_KEY = "beautyslot_signup_confirmation";
+    const CONFIRMATION_TTL = 60 * 60 * 1000;
+
+    async function createConfirmationAttempt(){
+      const secret = Array.from(crypto.getRandomValues(new Uint8Array(32)),
+        byte => byte.toString(16).padStart(2, "0")).join("");
+      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(secret));
+      const secretHash = Array.from(new Uint8Array(digest),
+        byte => byte.toString(16).padStart(2, "0")).join("");
+      return { id: crypto.randomUUID(), secret, secretHash, expiresAt: Date.now() + CONFIRMATION_TTL };
+    }
+
+    function confirmationUrl(attempt){
+      const url = new URL("https://beauty-slot.it/attesa-conferma.html");
+      url.searchParams.set("tentativo", attempt.id);
+      return url.toString();
     }
 
     const VALID_PLANS = ["free","start","pro","business","enterprise","trial-pro"];
@@ -1044,21 +1057,18 @@
             ? readPendingBooking()
             : null;
 
+        // Solo una prova casuale a breve durata; nessuna password viene salvata.
+        sessionStorage.removeItem(CONFIRMATION_KEY);
+        const attempt = await createConfirmationAttempt();
+
         const { data, error } = await supabaseClient.auth.signUp({
           email,
           password: passwordValue,
           options: {
-            emailRedirectTo:
-              tipo === "cliente"
-                ? clientRedirectUrl(pendingBooking)
-                : (
-                    selectedPlan === "free"
-                      ? "https://beauty-slot.it/registrazione-azienda-free.html"
-                      : selectedPlan === "start"
-                        ? "https://beauty-slot.it/registrazione-azienda-start.html"
-                        : "https://beauty-slot.it/login.html"
-                  ),
+            emailRedirectTo: confirmationUrl(attempt),
             data: {
+              beautyslot_signup_attempt: attempt.id,
+              beautyslot_signup_secret_hash: attempt.secretHash,
               nome: nome,
               cognome: cognome,
               full_name: (nome + " " + cognome).trim(),
@@ -1109,7 +1119,30 @@
           form.reset();
 
           if (!data.session) {
-            window.location.href = "attesa-conferma.html";
+            const pendingConfirmation = {
+              id: attempt.id,
+              secret: attempt.secret,
+              userId: data.user.id,
+              email,
+              tipo,
+              piano: tipo === "professionista" ? selectedPlan : "",
+              pendingBooking: Boolean(pendingBooking),
+              expiresAt: attempt.expiresAt
+            };
+            sessionStorage.setItem(CONFIRMATION_KEY, JSON.stringify(pendingConfirmation));
+            // Il database controlla che questa prova appartenga al nuovo account.
+            // Se il servizio non è ancora installato, la conferma email resta valida:
+            // la schermata di attesa mostrerà l'alternativa di accesso manuale.
+            try {
+              await supabaseClient.rpc("beautyslot_begin_confirmation", {
+                p_id: attempt.id,
+                p_user_id: data.user.id,
+                p_secret: attempt.secret
+              });
+            } catch (_) {
+              // L'operazione verrà ritentata in attesa-conferma.
+            }
+            window.location.href = "attesa-conferma.html?tentativo=" + encodeURIComponent(attempt.id);
             return;
           }
 
