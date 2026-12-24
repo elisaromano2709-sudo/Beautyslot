@@ -205,7 +205,7 @@
           </div>
 
           <section class="section">
-            <button class="forgot-link" type="button" id="forgotPassword">
+            <button class="forgot-link" type="button" id="forgotPassword" aria-expanded="false" aria-controls="recoveryBox">
               Modifica password
             </button>
 
@@ -275,6 +275,7 @@
                 <div class="message" id="recoveryPasswordMessage"></div>
               </div>
             </div>
+            <div class="message" id="passwordChangeSuccess" role="status" aria-live="polite"></div>
           </section>
 
           <section class="section">
@@ -415,6 +416,15 @@
     const verifiedBox = document.getElementById("verifiedBox");
     const saveRecoveryPassword = document.getElementById("saveRecoveryPassword");
     const recoveryPasswordMessage = document.getElementById("recoveryPasswordMessage");
+    const passwordChangeSuccess = document.getElementById("passwordChangeSuccess");
+    let passwordChangeSuccessTimer = null;
+
+    function clearPasswordChangeSuccess(){
+      clearTimeout(passwordChangeSuccessTimer);
+      passwordChangeSuccessTimer = null;
+      passwordChangeSuccess.className = "message";
+      passwordChangeSuccess.textContent = "";
+    }
 
     const recoveryCodeInput = document.getElementById("recoveryCode");
 
@@ -425,9 +435,11 @@
     });
 
     forgotPassword.addEventListener("click", () => {
-      recoveryBox.classList.toggle("open");
+      const isOpen = recoveryBox.classList.toggle("open");
+      forgotPassword.setAttribute("aria-expanded", String(isOpen));
 
-      if(recoveryBox.classList.contains("open")){
+      if(isOpen){
+        clearPasswordChangeSuccess();
         recoveryBox.scrollIntoView({ behavior:"smooth", block:"nearest" });
       }
     });
@@ -633,6 +645,26 @@
 
       sessionStorage.removeItem("beautyslot_recovery_email");
 
+      // Solo dopo il salvataggio riuscito: chiude il pannello e
+      // ripristina il flusso iniziale per una futura modifica.
+      recoveryBox.classList.remove("open");
+      forgotPassword.setAttribute("aria-expanded", "false");
+      codeRow.classList.remove("open");
+      verifiedBox.classList.remove("open");
+      sendRecoveryCode.textContent = "Invia codice via email";
+
+      [sendCodeMessage, verifyCodeMessage, recoveryPasswordMessage].forEach(element => {
+        element.className = "message";
+        element.textContent = "";
+      });
+
+      clearPasswordChangeSuccess();
+      passwordChangeSuccess.className = "message ok";
+      passwordChangeSuccess.textContent = "Password aggiornata correttamente.";
+      passwordChangeSuccessTimer = setTimeout(clearPasswordChangeSuccess, 5000);
+      forgotPassword.focus({ preventScroll:true });
+      forgotPassword.scrollIntoView({ behavior:"smooth", block:"nearest" });
+
       const { data: refreshedUserData } = await client.auth.getUser();
       const refreshedUser = refreshedUserData?.user;
 
@@ -658,9 +690,6 @@
         }
       }
 
-      recoveryPasswordMessage.className = "message ok";
-      recoveryPasswordMessage.textContent =
-        "Password aggiornata correttamente. Ora puoi usare la nuova password.";
     });
 
     function clearBeautyslotSessionData(){
