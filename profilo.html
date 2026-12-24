@@ -51,16 +51,28 @@
     .button.primary{background:var(--accent-dark);color:#fff}
     .button.secondary{background:#fff;border-color:var(--line);color:var(--accent-dark)}
     .danger-section{
-      border-color:rgba(168,76,86,.24);
-      background:rgba(255,248,249,.72);
+      --delete-accent:#925f71;
+      --delete-rgb:146,95,113;
+      --delete-bg:rgba(252,244,247,.72);
+      border-color:rgba(var(--delete-rgb),.24);
+      background:var(--delete-bg);
     }
-    .danger-section .section-title{color:#9f525c}
-    .button.danger{
+    body.uomo .danger-section{
+      --delete-accent:#4f7593;
+      --delete-rgb:79,117,147;
+      --delete-bg:rgba(244,249,252,.72);
+    }
+    .danger-section .section-title{color:var(--delete-accent)}
+    .danger-section .button.danger{
       background:#fff;
-      border-color:rgba(168,76,86,.34);
-      color:#9f525c;
+      border-color:rgba(var(--delete-rgb),.34);
+      color:var(--delete-accent);
     }
-    .button.danger:hover{background:rgba(168,76,86,.06)}
+    .danger-section .button.danger:hover{background:rgba(var(--delete-rgb),.06)}
+    .danger-section .message.error{
+      background:rgba(var(--delete-rgb),.10);
+      color:var(--delete-accent);
+    }
     .button:disabled{opacity:.6;cursor:not-allowed}
 
     .forgot-link{
