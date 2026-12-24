@@ -212,6 +212,32 @@
       color:var(--muted);
     }
 
+    [hidden]{display:none !important}
+
+    .forgot-row{
+      margin:-3px 2px 14px;
+      text-align:right;
+    }
+
+    .recovery-link{
+      border:0;
+      border-bottom:1px solid rgba(157,104,112,.34);
+      background:transparent;
+      padding:0 0 2px;
+      color:var(--rose-dark);
+      font:inherit;
+      cursor:pointer;
+      font-size:13px;
+    }
+
+    .recovery-link:disabled{opacity:.55;cursor:not-allowed}
+
+    .recovery-code{
+      text-align:center;
+      letter-spacing:7px;
+      font-size:21px;
+    }
+
     .links + .links{
       margin-top:12px;
     }
@@ -246,6 +272,7 @@
     </header>
 
     <section class="card">
+      <div id="loginPanel">
       <div class="kicker">Accesso</div>
       <h1>Bentornati su Beautyslot</h1>
       <p class="intro">
@@ -282,6 +309,10 @@
           </div>
         </div>
 
+        <div class="forgot-row">
+          <button class="recovery-link" type="button" id="forgotPassword">Password dimenticata?</button>
+        </div>
+
         <button class="submit" type="submit" id="submitButton">
           Accedi
         </button>
@@ -294,6 +325,56 @@
         Non hai ancora un account?
         <a href="registrazione.html">Registrati</a>
       </div>
+      </div>
+
+      <section id="recoveryPanel" hidden aria-labelledby="recoveryTitle">
+        <div class="kicker">Recupero password</div>
+        <h1 id="recoveryTitle">Password dimenticata?</h1>
+        <p class="intro" id="recoveryIntro">Inserisci l'indirizzo email del tuo account. Ti invieremo un codice di verifica.</p>
+
+        <form id="recoveryEmailForm">
+          <div class="field">
+            <label for="recoveryEmail">Email</label>
+            <input id="recoveryEmail" type="email" autocomplete="email" placeholder="nome@email.it" required>
+          </div>
+          <button class="submit" type="submit" id="sendRecoveryCode">Invia codice</button>
+        </form>
+
+        <form id="recoveryCodeForm" hidden>
+          <div class="field">
+            <label for="recoveryCode">Codice ricevuto via email</label>
+            <input id="recoveryCode" class="recovery-code" type="text" inputmode="numeric"
+              autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6" placeholder="000000" required>
+          </div>
+          <button class="submit" type="submit" id="verifyRecoveryCode">Verifica codice</button>
+          <div class="links">
+            <button type="button" class="recovery-link" id="resendRecoveryCode">Invia un nuovo codice</button>
+          </div>
+          <div class="links">
+            <button type="button" class="recovery-link" id="changeRecoveryEmail">Cambia email</button>
+          </div>
+        </form>
+
+        <form id="recoveryPasswordForm" hidden>
+          <div class="field">
+            <label for="newRecoveryPassword">Nuova password</label>
+            <input id="newRecoveryPassword" type="password" autocomplete="new-password" minlength="6"
+              placeholder="Nuova password" required>
+          </div>
+          <div class="field">
+            <label for="confirmRecoveryPassword">Conferma nuova password</label>
+            <input id="confirmRecoveryPassword" type="password" autocomplete="new-password" minlength="6"
+              placeholder="Ripeti la nuova password" required>
+          </div>
+          <button class="submit" type="submit" id="saveRecoveryPassword">Aggiorna password</button>
+        </form>
+
+        <div id="recoveryMessage" class="message" role="status" aria-live="polite"></div>
+
+        <div class="links">
+          <button class="recovery-link" type="button" id="cancelRecovery">← Torna all'accesso</button>
+        </div>
+      </section>
     </section>
 
     <div class="back-row">
@@ -330,6 +411,255 @@
       message.classList.add("show");
     }
 
+    // Recupero OTP: una sessione Supabase temporanea, distinta dalla normale
+    // sessione di accesso. Il codice non viene salvato nel browser.
+    const loginPanel = document.getElementById("loginPanel");
+    const recoveryPanel = document.getElementById("recoveryPanel");
+    const recoveryEmailForm = document.getElementById("recoveryEmailForm");
+    const recoveryCodeForm = document.getElementById("recoveryCodeForm");
+    const recoveryPasswordForm = document.getElementById("recoveryPasswordForm");
+    const recoveryEmailInput = document.getElementById("recoveryEmail");
+    const recoveryCodeInput = document.getElementById("recoveryCode");
+    const newRecoveryPassword = document.getElementById("newRecoveryPassword");
+    const confirmRecoveryPassword = document.getElementById("confirmRecoveryPassword");
+    const recoveryIntro = document.getElementById("recoveryIntro");
+    const recoveryMessage = document.getElementById("recoveryMessage");
+    let recoveryClient = null;
+    let recoveryEmail = "";
+    let verifiedRecoveryUserId = "";
+    let recoveryActive = false;
+    let recoveryBusy = false;
+    let recoveryStage = "email";
+
+    function showRecoveryMessage(text) {
+      recoveryMessage.textContent = text;
+      recoveryMessage.classList.toggle("show", Boolean(text));
+    }
+
+    function setRecoveryBusy(busy) {
+      recoveryBusy = busy;
+      recoveryPanel.querySelectorAll("button,input").forEach(element => {
+        element.disabled = busy;
+      });
+    }
+
+    function showRecoveryStage(stage) {
+      recoveryStage = stage;
+      recoveryEmailForm.hidden = stage !== "email";
+      recoveryCodeForm.hidden = stage !== "code";
+      recoveryPasswordForm.hidden = stage !== "password";
+      showRecoveryMessage("");
+      if (stage === "email") {
+        recoveryIntro.textContent = "Inserisci l'indirizzo email del tuo account. Ti invieremo un codice di verifica.";
+      } else if (stage === "code") {
+        recoveryIntro.textContent = "Se l'indirizzo è associato a un account Beautyslot, riceverai un codice di 6 cifre. Inserisci l'ultimo codice ricevuto.";
+      } else {
+        recoveryIntro.textContent = "Codice verificato. Scegli e conferma la nuova password.";
+      }
+    }
+
+    async function discardRecoveryClient() {
+      const temporaryClient = recoveryClient;
+      const verified = Boolean(verifiedRecoveryUserId);
+      recoveryClient = null;
+      verifiedRecoveryUserId = "";
+      // Un eventuale logout interessa solo la sessione temporanea di recupero.
+      if (temporaryClient && verified) {
+        try {
+          await temporaryClient.auth.signOut({ scope: "local" });
+        } catch (_error) {
+          // Il client viene comunque scartato: non conserva sessioni su disco.
+        }
+      }
+    }
+
+    document.getElementById("forgotPassword").addEventListener("click", () => {
+      if (submitButton.disabled || recoveryActive) return;
+      recoveryActive = true;
+      recoveryClient = supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+        auth: {
+          storageKey: "beautyslot-recovery-" + crypto.randomUUID(),
+          persistSession: false,
+          autoRefreshToken: false,
+          detectSessionInUrl: false,
+          flowType: "implicit"
+        }
+      });
+      recoveryEmail = "";
+      verifiedRecoveryUserId = "";
+      recoveryEmailInput.value = emailInput.value.trim();
+      recoveryCodeInput.value = "";
+      newRecoveryPassword.value = "";
+      confirmRecoveryPassword.value = "";
+      passwordInput.value = "";
+      message.classList.remove("show");
+      loginPanel.hidden = true;
+      recoveryPanel.hidden = false;
+      showRecoveryStage("email");
+      recoveryEmailInput.focus();
+    });
+
+    function returnToLogin(email, success) {
+      recoveryEmail = "";
+      recoveryCodeInput.value = "";
+      newRecoveryPassword.value = "";
+      confirmRecoveryPassword.value = "";
+      recoveryEmailInput.value = "";
+      showRecoveryStage("email");
+      recoveryPanel.hidden = true;
+      loginPanel.hidden = false;
+      recoveryActive = false;
+      emailInput.value = email || emailInput.value;
+      passwordInput.value = "";
+      if (success) {
+        showMessage("Password aggiornata correttamente. Accedi con la nuova password.");
+        passwordInput.focus();
+      } else {
+        emailInput.focus();
+      }
+    }
+
+    document.getElementById("cancelRecovery").addEventListener("click", async () => {
+      if (recoveryBusy) return;
+      const email = recoveryEmail || recoveryEmailInput.value.trim();
+      setRecoveryBusy(true);
+      try {
+        await discardRecoveryClient();
+        returnToLogin(email, false);
+      } finally {
+        setRecoveryBusy(false);
+      }
+    });
+
+    async function requestRecoveryCode(email) {
+      if (!recoveryActive || recoveryBusy || !recoveryClient || verifiedRecoveryUserId) return;
+      setRecoveryBusy(true);
+      showRecoveryMessage("Invio in corso…");
+      try {
+        // Il Send Email Hook già configurato invia il token OTP di recovery.
+        // Non serve un nuovo Redirect URL: il codice si inserisce qui.
+        const { error } = await recoveryClient.auth.resetPasswordForEmail(email);
+        if (error) throw error;
+        recoveryEmail = email;
+        recoveryCodeInput.value = "";
+        showRecoveryStage("code");
+        showRecoveryMessage("Se l'account esiste, controlla la posta e lo spam. Usa il codice più recente.");
+      } catch (error) {
+        showRecoveryMessage(
+          error?.status === 429 || error?.code === "over_email_send_rate_limit"
+            ? "Attendi un momento prima di richiedere un altro codice."
+            : "Non è stato possibile inviare il codice. Riprova tra poco."
+        );
+      } finally {
+        setRecoveryBusy(false);
+        if (recoveryStage === "code") recoveryCodeInput.focus();
+      }
+    }
+
+    recoveryEmailForm.addEventListener("submit", async event => {
+      event.preventDefault();
+      if (recoveryStage !== "email" || !recoveryEmailForm.reportValidity()) return;
+      await requestRecoveryCode(recoveryEmailInput.value.trim().toLowerCase());
+    });
+
+    document.getElementById("resendRecoveryCode").addEventListener("click", async () => {
+      if (recoveryStage === "code" && recoveryEmail) await requestRecoveryCode(recoveryEmail);
+    });
+
+    document.getElementById("changeRecoveryEmail").addEventListener("click", () => {
+      if (recoveryBusy || recoveryStage !== "code") return;
+      recoveryCodeInput.value = "";
+      recoveryEmail = "";
+      showRecoveryStage("email");
+      recoveryEmailInput.focus();
+    });
+
+    recoveryCodeInput.addEventListener("input", () => {
+      recoveryCodeInput.value = recoveryCodeInput.value.replace(/\D/g, "").slice(0, 6);
+    });
+
+    recoveryCodeForm.addEventListener("submit", async event => {
+      event.preventDefault();
+      if (!recoveryActive || recoveryBusy || recoveryStage !== "code" || !recoveryEmail || !recoveryClient) return;
+      const token = recoveryCodeInput.value.trim();
+      if (!/^\d{6}$/.test(token)) {
+        showRecoveryMessage("Inserisci esattamente le 6 cifre ricevute via email.");
+        return;
+      }
+      setRecoveryBusy(true);
+      showRecoveryMessage("Verifica in corso…");
+      try {
+        const { data, error } = await recoveryClient.auth.verifyOtp({
+          email: recoveryEmail,
+          token,
+          type: "recovery"
+        });
+        if (error) throw error;
+        if (!data?.session || !data?.user?.id) throw new Error("Sessione di recupero assente.");
+        verifiedRecoveryUserId = data.user.id;
+        if (String(data.user.email || "").toLowerCase() !== recoveryEmail) {
+          const email = recoveryEmail;
+          await discardRecoveryClient();
+          returnToLogin(email, false);
+          showMessage("Non è stato possibile verificare l'account. Richiedi un nuovo codice.");
+          return;
+        }
+        recoveryCodeInput.value = "";
+        showRecoveryStage("password");
+      } catch (_error) {
+        showRecoveryMessage("Codice non valido o scaduto. Controlla l'ultimo messaggio oppure richiedi un nuovo codice.");
+      } finally {
+        setRecoveryBusy(false);
+        if (recoveryStage === "password") newRecoveryPassword.focus();
+      }
+    });
+
+    recoveryPasswordForm.addEventListener("submit", async event => {
+      event.preventDefault();
+      if (!recoveryActive || recoveryBusy || recoveryStage !== "password" || !verifiedRecoveryUserId || !recoveryClient) return;
+      const password = newRecoveryPassword.value;
+      const confirm = confirmRecoveryPassword.value;
+      if (password.length < 6) {
+        showRecoveryMessage("La nuova password deve contenere almeno 6 caratteri.");
+        return;
+      }
+      if (password !== confirm) {
+        showRecoveryMessage("Le due password non coincidono.");
+        return;
+      }
+      setRecoveryBusy(true);
+      showRecoveryMessage("Aggiornamento in corso…");
+      try {
+        // Controllo server della sessione verificata prima di aggiornare l'utente.
+        const { data, error: userError } = await recoveryClient.auth.getUser();
+        if (userError || !data?.user || data.user.id !== verifiedRecoveryUserId) {
+          const email = recoveryEmail;
+          await discardRecoveryClient();
+          returnToLogin(email, false);
+          showMessage("Sessione di recupero scaduta. Richiedi un nuovo codice.");
+          return;
+        }
+        const { error } = await recoveryClient.auth.updateUser({ password });
+        if (error) {
+          showRecoveryMessage(
+            error.code === "weak_password"
+              ? "La password non rispetta i requisiti di sicurezza. Scegline una più sicura."
+              : error.code === "same_password"
+                ? "Scegli una password diversa dalla precedente."
+                : "Non è stato possibile aggiornare la password. Riprova o richiedi un nuovo codice."
+          );
+          return;
+        }
+        const email = recoveryEmail;
+        await discardRecoveryClient();
+        returnToLogin(email, true);
+      } catch (_error) {
+        showRecoveryMessage("Non è stato possibile aggiornare la password. Riprova tra poco.");
+      } finally {
+        setRecoveryBusy(false);
+      }
+    });
+
     function dashboardProfessionistaPerPiano(plan) {
       const normalized = String(plan || "").toLowerCase();
 
@@ -343,6 +673,7 @@
     }
 
     async function bloccaRitornoLoginProfessionista() {
+      if (recoveryActive) return false;
       const { data:{ user }, error:userError } =
         await supabaseClient.auth.getUser();
 
@@ -376,7 +707,7 @@
       const dashboard =
         dashboardProfessionistaPerPiano(piano);
 
-      if (!dashboard) return false;
+      if (!dashboard || recoveryActive) return false;
 
       window.location.replace(
         new URL(dashboard, window.location.href).href
@@ -398,6 +729,8 @@
 
     form.addEventListener("submit", async function (event) {
       event.preventDefault();
+
+      if (recoveryActive) return;
 
       if (!form.checkValidity()) {
         form.reportValidity();
