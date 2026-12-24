@@ -773,6 +773,48 @@ dialog::backdrop{background:rgba(74,67,71,.22)}
   .field.full{grid-column:auto}
   .availability-row{grid-template-columns:1fr}
 }
+
+/* Conferma disdetta: usa gli stessi colori e pulsanti del calendario. */
+#agendaRemovalDialog{
+  width:min(440px,calc(100% - 24px));
+  color:var(--text);
+}
+#agendaRemovalDialog .modal{padding:28px}
+#agendaRemovalDialog h3{font-size:27px}
+#agendaRemovalDialog p{
+  margin:12px 0 0;
+  font-size:13px;
+  line-height:1.65;
+  color:var(--text);
+}
+#agendaRemovalDialog .removal-summary{
+  margin-top:17px;
+  padding:12px 14px;
+  border:1px solid var(--line);
+  border-radius:14px;
+  background:linear-gradient(135deg,#fbf3f6,#f3f6fa);
+  font-size:12px;
+  line-height:1.6;
+  overflow-wrap:anywhere;
+  white-space:pre-line;
+}
+#agendaRemovalDialog .removal-summary[hidden]{display:none}
+#agendaRemovalDialog .removal-question{font-weight:700}
+#agendaRemovalDialog .modal-actions{margin-top:23px}
+#agendaRemovalDialog .modal-btn{
+  flex:1;
+  min-height:46px;
+  font-size:11px;
+}
+#agendaRemovalDialog .modal-btn:focus-visible{
+  outline:2px solid var(--rose);
+  outline-offset:3px;
+}
+#agendaRemovalDialog .modal-btn:disabled{opacity:.55;cursor:wait}
+@media(max-width:420px){
+  #agendaRemovalDialog .modal{padding:23px 19px}
+  #agendaRemovalDialog h3{font-size:24px}
+}
 </style>
 </head>
 
@@ -1060,6 +1102,19 @@ dialog::backdrop{background:rgba(74,67,71,.22)}
       </div>
     </div>
   </form>
+</dialog>
+
+<dialog id="agendaRemovalDialog" aria-labelledby="agendaRemovalTitle" aria-describedby="agendaRemovalMessage agendaRemovalQuestion">
+  <div class="modal">
+    <h3 id="agendaRemovalTitle">Disdire l'appuntamento?</h3>
+    <p id="agendaRemovalMessage">Confermando la disdetta, l'appuntamento verrà rimosso dal calendario e dalle prenotazioni del cliente, che riceverà una comunicazione via email.</p>
+    <div class="removal-summary" id="agendaRemovalSummary" hidden></div>
+    <p class="removal-question" id="agendaRemovalQuestion">Desideri proseguire?</p>
+    <div class="modal-actions">
+      <button class="modal-btn cancel" type="button" id="agendaRemovalCancel" autofocus>Annulla</button>
+      <button class="modal-btn save" type="button" id="agendaRemovalConfirm">Conferma disdetta</button>
+    </div>
+  </div>
 </dialog>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -2261,27 +2316,106 @@ document.addEventListener("click",async event=>{
     );
 
   if(cancelClient){
-    const confirmed=
-      confirm(
-        "Disdire l'appuntamento del cliente?\n\n" +
-        "L'appuntamento sparirà anche da Le mie prenotazioni " +
-        "del cliente e riceverà automaticamente una email di disdetta."
-      );
-
-    if(confirmed){
-      await cancelClientBookingByProfessional(
-        cancelClient.dataset.cancelClientBooking
-      );
-    }
-
+    openAgendaRemoval(cancelClient.dataset.cancelClientBooking,true);
     return;
   }
 
   const del=event.target.closest("[data-delete-event]");
   if(del){
+    const item=events.find(e=>String(e.id)===del.dataset.deleteEvent);
+    if(item?.type==="appuntamento"){
+      openAgendaRemoval(del.dataset.deleteEvent,false);
+      return;
+    }
     if(confirm("Eliminare questa voce dal calendario?")){
       await deleteAgendaEvent(del.dataset.deleteEvent);
     }
+  }
+});
+
+/* Conferma personalizzata per la disdetta o eliminazione di un appuntamento. */
+const agendaRemovalDialog=document.getElementById("agendaRemovalDialog");
+const agendaRemovalTitle=document.getElementById("agendaRemovalTitle");
+const agendaRemovalMessage=document.getElementById("agendaRemovalMessage");
+const agendaRemovalSummary=document.getElementById("agendaRemovalSummary");
+const agendaRemovalCancel=document.getElementById("agendaRemovalCancel");
+const agendaRemovalConfirm=document.getElementById("agendaRemovalConfirm");
+
+let pendingAgendaRemoval=null;
+let agendaRemovalBusy=false;
+
+function openAgendaRemoval(id,isClientBooking){
+  if(agendaRemovalDialog.open || agendaRemovalBusy)return;
+
+  const item=events.find(e=>String(e.id)===String(id));
+  if(!item || (isClientBooking ? item.type!=="prenotazione" : item.type!=="appuntamento"))return;
+
+  pendingAgendaRemoval={id:String(id),isClientBooking};
+
+  agendaRemovalTitle.textContent=isClientBooking
+    ? "Disdire l'appuntamento?"
+    : "Eliminare l'appuntamento?";
+  agendaRemovalMessage.textContent=isClientBooking
+    ? "Confermando la disdetta, l'appuntamento verrà rimosso dal calendario e dalle prenotazioni del cliente, che riceverà una comunicazione via email."
+    : "Confermando l'eliminazione, l'appuntamento inserito manualmente verrà rimosso dal tuo calendario. Non verrà inviata alcuna email automatica.";
+
+  const details=[
+    item.date ? longDate(parseDateKey(item.date)) : "",
+    item.start ? item.start+(item.end ? " – "+item.end : "") : "",
+    item.client,
+    item.service
+  ].filter(Boolean);
+
+  // Mostra i dati della prenotazione esclusivamente come testo.
+  agendaRemovalSummary.textContent=details.join("\n");
+  agendaRemovalSummary.hidden=!details.length;
+
+  agendaRemovalCancel.disabled=false;
+  agendaRemovalConfirm.disabled=false;
+  agendaRemovalConfirm.textContent=isClientBooking ? "Conferma disdetta" : "Conferma eliminazione";
+
+  agendaRemovalDialog.showModal();
+  agendaRemovalCancel.focus();
+}
+
+agendaRemovalCancel.addEventListener("click",()=>{
+  if(agendaRemovalBusy)return;
+  pendingAgendaRemoval=null;
+  agendaRemovalDialog.close();
+});
+
+agendaRemovalDialog.addEventListener("cancel",event=>{
+  if(agendaRemovalBusy){
+    event.preventDefault();
+    return;
+  }
+  pendingAgendaRemoval=null;
+});
+
+agendaRemovalConfirm.addEventListener("click",async()=>{
+  if(!pendingAgendaRemoval || agendaRemovalBusy || !agendaRemovalDialog.open)return;
+
+  const action=pendingAgendaRemoval;
+  agendaRemovalBusy=true;
+  agendaRemovalConfirm.disabled=true;
+  agendaRemovalCancel.disabled=true;
+  agendaRemovalConfirm.textContent="Attendi…";
+
+  try{
+    if(action.isClientBooking){
+      await cancelClientBookingByProfessional(action.id);
+    }else{
+      await deleteAgendaEvent(action.id);
+    }
+  }catch(error){
+    console.error("Operazione sul calendario:",error);
+    alert("Non è stato possibile completare l'operazione. Aggiorna il calendario e verifica lo stato dell'appuntamento.");
+  }finally{
+    pendingAgendaRemoval=null;
+    agendaRemovalBusy=false;
+    agendaRemovalConfirm.disabled=false;
+    agendaRemovalCancel.disabled=false;
+    if(agendaRemovalDialog.open)agendaRemovalDialog.close();
   }
 });
 
