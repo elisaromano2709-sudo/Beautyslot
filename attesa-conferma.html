@@ -171,6 +171,41 @@
       font-weight:600;
     }
 
+    .continue-notice{
+      margin-top:12px;
+      padding:18px 19px;
+    }
+
+    .continue-button{
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      width:100%;
+      max-width:330px;
+      min-height:46px;
+      margin:14px auto 0;
+      padding:11px 16px;
+      border:1px solid rgba(157,104,112,.25);
+      border-radius:999px;
+      background:var(--rose-dark);
+      color:#fff;
+      font-size:12px;
+      font-weight:600;
+      letter-spacing:.06em;
+      line-height:1.4;
+      text-decoration:none;
+      transition:background .18s ease;
+    }
+
+    .continue-button:hover{
+      background:#895b62;
+    }
+
+    .continue-button:focus-visible{
+      outline:2px solid var(--rose-dark);
+      outline-offset:3px;
+    }
+
     .small{
       margin:20px auto 0;
       max-width:440px;
@@ -251,6 +286,12 @@
         entrerai automaticamente nel percorso Beautyslot previsto per il tuo profilo.</span>
       </div>
 
+      <div class="notice continue-notice" id="continueHereNotice" hidden>
+        <strong>Preferisci continuare da qui?</strong><br>
+        Accedi con l'email e la password che hai appena scelto per proseguire su questo dispositivo.
+        <a class="continue-button" href="login.html" id="continueHereLink">Continua su questo dispositivo</a>
+      </div>
+
       <p class="small" id="statusSmall">
         Se non trovi subito il messaggio, controlla anche la cartella Spam o Posta indesiderata.
       </p>
@@ -318,6 +359,7 @@
         el("statusSmall").textContent = options.small || "";
         el("statusSmall").hidden = !options.small;
         el("loginLink").hidden = !options.login;
+        el("continueHereNotice").hidden = !(options.confirmed && options.continueHere);
         el("confirmationCard").classList.toggle("confirmed", !!options.confirmed);
         if(options.confirmed){
           el("statusIcon").innerHTML = '<path d="m5 12 4 4 10-10"></path>';
@@ -448,9 +490,10 @@
                 kicker: "Verifica completata",
                 title: "Email confermata",
                 intro: "Il tuo indirizzo email è stato verificato correttamente.",
-                noticeTitle: "Torna al dispositivo iniziale.",
-                noticeText: "La schermata sulla quale hai iniziato la registrazione proseguirà automaticamente. Puoi chiudere questa pagina.",
-                confirmed: true
+                noticeTitle: "Hai iniziato la registrazione su un altro dispositivo?",
+                noticeText: "Puoi tornare alla schermata in cui hai iniziato la registrazione, anche se si trova in un'altra scheda. Proseguirà automaticamente quando il collegamento è disponibile.",
+                confirmed: true,
+                continueHere: true
               });
               return;
             }
@@ -536,6 +579,7 @@
       document.getElementById("statusTitle").textContent = "Continua l'accesso";
       document.getElementById("noticeTitle").textContent = "Verifica l'email ricevuta.";
       document.getElementById("noticeText").textContent = "Se hai già confermato l'indirizzo, accedi con le tue credenziali.";
+      document.getElementById("continueHereNotice").hidden = true;
       document.getElementById("loginLink").hidden = false;
     });
   </script>
