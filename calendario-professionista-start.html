@@ -15,6 +15,10 @@
   --text:#655d60;
   --appointment:#f7eef2;
   --appointment-border:#ead7de;
+  --blocked:#f5e8bc;
+  --blocked-border:#e1cfa0;
+  --absence:#dce9cf;
+  --absence-border:#bdcfad;
   --shadow:0 22px 60px rgba(107,96,107,.09);
 }
 
@@ -845,6 +849,30 @@ dialog::backdrop{background:rgba(74,67,71,.22)}
 @media(prefers-reduced-motion:reduce){
   .agenda-notice{transition:none}
 }
+
+/* Colori riservati alle indisponibilità, distinti dai servizi. */
+.booking.unavailability-block,
+.month-event-mini.unavailability-block,
+.month-pill.unavailability-block,
+.mini-day.unavailability-block,
+.today-item.unavailability-block,
+.legend-service-color.unavailability-block{
+  background:var(--blocked);
+  border-color:var(--blocked-border);
+}
+.booking.unavailability-absence,
+.month-event-mini.unavailability-absence,
+.month-pill.unavailability-absence,
+.mini-day.unavailability-absence,
+.today-item.unavailability-absence,
+.legend-service-color.unavailability-absence{
+  background:var(--absence);
+  border-color:var(--absence-border);
+}
+.closed-hour:has(.booking.unavailability-block),
+.closed-hour:has(.booking.unavailability-absence){
+  opacity:1;
+}
 </style>
 </head>
 
@@ -1640,6 +1668,18 @@ function gradientForGroups(groups){
   return `linear-gradient(90deg,${pieces.join(",")})`;
 }
 
+function agendaUnavailabilityClass(event){
+  if(event.type==="assenza")return "unavailability-absence";
+  if(event.type==="blocco" || event.type==="pausa")return "unavailability-block";
+  return "";
+}
+
+function agendaDayStatusClass(dayEvents){
+  if(!dayEvents.length)return "";
+  const classes=dayEvents.map(agendaUnavailabilityClass);
+  return classes[0] && classes.every(value=>value===classes[0]) ? classes[0] : "";
+}
+
 function bookingStyle(event){
   if(
     event.type!=="prenotazione" &&
@@ -1713,12 +1753,8 @@ function renderServiceLegend(){
   }
 
   /*
-    La legenda rappresenta SOLO le categorie/servizi
-    configurati dal professionista.
-
-    Gli appuntamenti già presenti nel calendario NON devono
-    aggiungere nuove voci alla legenda: usano soltanto il colore
-    della loro categoria già configurata.
+    Le categorie configurate dal professionista mantengono i propri colori.
+    Orari bloccati e ferie hanno colori fissi, indipendenti dai servizi.
   */
   const seenGroups=
     new Set();
@@ -1740,14 +1776,8 @@ function renderServiceLegend(){
         return true;
       });
 
-  if(!groups.length){
-    target.innerHTML=
-      `<div class="panel-sub">Aggiungi categorie e servizi per visualizzare la legenda colori.</div>`;
-    return;
-  }
-
   target.innerHTML=
-    groups.map(group=>`
+    (groups.length ? groups.map(group=>`
       <div class="legend-service-item">
         <span
           class="legend-service-color"
@@ -1755,7 +1785,17 @@ function renderServiceLegend(){
         ></span>
         <span>${escapeHtml(prettyServiceGroup(group))}</span>
       </div>
-    `).join("");
+    `).join("") : `<div class="panel-sub">Aggiungi categorie e servizi per visualizzare la legenda colori.</div>`)
+    + `
+      <div class="legend-service-item">
+        <span class="legend-service-color unavailability-block" aria-hidden="true"></span>
+        <span>Orario bloccato</span>
+      </div>
+      <div class="legend-service-item">
+        <span class="legend-service-color unavailability-absence" aria-hidden="true"></span>
+        <span>Ferie / assenza</span>
+      </div>
+    `;
 }
 
 function currentViewId(){
@@ -2030,7 +2070,7 @@ function renderBooking(event){
 
   return `
     <div
-      class="booking ${event.type!=="prenotazione" && event.type!=="appuntamento" ? "block" : ""} ${colored ? "service-colored" : ""}"
+      class="booking ${event.type!=="prenotazione" && event.type!=="appuntamento" ? "block" : ""} ${colored ? "service-colored" : ""} ${agendaUnavailabilityClass(event)}"
       style="${escapeHtml(bookingStyle(event))}"
     >
       <strong>${escapeHtml(timeText + (event.client ? " · "+event.client : ""))}</strong>
@@ -2137,11 +2177,11 @@ function renderMonth(){
     return `
       <div class="month-day ${cell.muted?"muted":""}" data-month-day="${dateKey(cell.date)}">
         <div class="n">${cell.day}</div>
-        ${count ? `<div class="month-pill">${count} ${count===1?"voce":"voci"}</div>` : ""}
+        ${count ? `<div class="month-pill ${agendaDayStatusClass(dayEvents)}">${count} ${count===1?"voce":"voci"}</div>` : ""}
         ${count ? `<div class="month-foot">${
           dayEvents.slice(0,2).map(e=>`
             <span
-              class="month-event-mini"
+              class="month-event-mini ${agendaUnavailabilityClass(e)}"
               style="${escapeHtml(bookingStyle(e))}"
             >${escapeHtml(eventLabel(e))}</span>
           `).join("")
@@ -2168,7 +2208,8 @@ function miniMonthHtml(year,month){
 
   for(let d=1;d<=days;d++){
     const date=new Date(year,month,d);
-    out+=`<div class="mini-day ${eventsForDate(date).length?"has-event":""}">${d}</div>`;
+    const dayEvents=eventsForDate(date);
+    out+=`<div class="mini-day ${dayEvents.length?"has-event":""} ${agendaDayStatusClass(dayEvents)}">${d}</div>`;
   }
 
   return out;
@@ -2195,7 +2236,7 @@ function renderSelectedDayPanel(){
   }
 
   selectedDayList.innerHTML=list.map(e=>`
-    <div class="today-item">
+    <div class="today-item ${agendaUnavailabilityClass(e)}">
       <div class="time-label">${escapeHtml(e.type==="assenza" ? "Tutto il giorno" : e.start)}</div>
       <strong>${escapeHtml(eventLabel(e))}</strong>
       <span>${escapeHtml(
@@ -2311,6 +2352,26 @@ async function deleteAgendaAbsence(id){
   return true;
 }
 
+async function deleteAgendaBlock(id,type){
+  if(!currentUser || !["blocco","pausa"].includes(type))return false;
+
+  const {data,error}=await sb
+    .from("beautyslot_agenda")
+    .delete()
+    .eq("id",id)
+    .eq("professionista_user_id",currentUser.id)
+    .eq("tipo",type)
+    .select("id")
+    .maybeSingle();
+
+  if(error || !data)return false;
+
+  events=events.filter(e=>String(e.id)!==String(id));
+  await loadAgenda();
+  renderAll();
+  return true;
+}
+
 /* navigazione */
 document.querySelectorAll("[data-view-target]").forEach(btn=>{
   btn.addEventListener("click",()=>activateView(btn.dataset.viewTarget));
@@ -2370,7 +2431,7 @@ document.addEventListener("click",async event=>{
   const del=event.target.closest("[data-delete-event]");
   if(del){
     const item=events.find(e=>String(e.id)===del.dataset.deleteEvent);
-    if(item?.type==="appuntamento" || item?.type==="assenza"){
+    if(["appuntamento","assenza","blocco","pausa"].includes(item?.type)){
       openAgendaRemoval(del.dataset.deleteEvent,false);
       return;
     }
@@ -2380,7 +2441,7 @@ document.addEventListener("click",async event=>{
   }
 });
 
-/* Conferma personalizzata per disdetta, appuntamenti manuali e ferie / assenze. */
+/* Conferma personalizzata per disdetta, appuntamenti manuali, ferie e orari bloccati. */
 const agendaRemovalDialog=document.getElementById("agendaRemovalDialog");
 const agendaRemovalTitle=document.getElementById("agendaRemovalTitle");
 const agendaRemovalMessage=document.getElementById("agendaRemovalMessage");
@@ -2411,20 +2472,25 @@ function openAgendaRemoval(id,isClientBooking){
   const item=events.find(e=>String(e.id)===String(id));
   if(!item || (isClientBooking
     ? item.type!=="prenotazione"
-    : !["appuntamento","assenza"].includes(item.type)))return;
+    : !["appuntamento","assenza","blocco","pausa"].includes(item.type)))return;
 
   const isAbsence=item.type==="assenza";
-  pendingAgendaRemoval={id:String(id),isClientBooking,isAbsence};
+  const isBlock=["blocco","pausa"].includes(item.type);
+  pendingAgendaRemoval={id:String(id),isClientBooking,isAbsence,isBlock,type:item.type};
 
   agendaRemovalTitle.textContent=isAbsence
     ? "Eliminare l'assenza?"
-    : isClientBooking
-      ? "Disdire l'appuntamento?"
+    : isBlock
+      ? "Sbloccare questo orario?"
+      : isClientBooking
+        ? "Disdire l'appuntamento?"
       : "Eliminare l'appuntamento?";
   agendaRemovalMessage.textContent=isAbsence
     ? "Confermando l'eliminazione, le ferie o l'assenza della giornata selezionata verranno rimosse dal calendario. La giornata tornerà disponibile per le prenotazioni secondo gli orari configurati e gli eventuali altri impegni."
-    : isClientBooking
-      ? "Confermando la disdetta, l'appuntamento verrà rimosso dal calendario e dalle prenotazioni del cliente, che riceverà una comunicazione via email."
+    : isBlock
+      ? "Confermando lo sblocco, la fascia oraria selezionata verrà liberata e potrà tornare disponibile per le prenotazioni, nel rispetto dei tuoi orari di apertura e degli eventuali altri impegni."
+      : isClientBooking
+        ? "Confermando la disdetta, l'appuntamento verrà rimosso dal calendario e dalle prenotazioni del cliente, che riceverà una comunicazione via email."
       : "Confermando l'eliminazione, l'appuntamento inserito manualmente verrà rimosso dal tuo calendario. Non verrà inviata alcuna email automatica.";
 
   const details=(isAbsence
@@ -2433,12 +2499,18 @@ function openAgendaRemoval(id,isClientBooking){
         "Tutto il giorno",
         item.reason || "Ferie / assenza"
       ]
-    : [
-        item.date ? longDate(parseDateKey(item.date)) : "",
-        item.start ? item.start+(item.end ? " – "+item.end : "") : "",
-        item.client,
-        item.service
-      ]
+    : isBlock
+      ? [
+          item.date ? longDate(parseDateKey(item.date)) : "",
+          item.start ? item.start+(item.end ? " – "+item.end : "") : "",
+          item.reason || (item.type==="pausa" ? "Pausa" : "Orario bloccato")
+        ]
+      : [
+          item.date ? longDate(parseDateKey(item.date)) : "",
+          item.start ? item.start+(item.end ? " – "+item.end : "") : "",
+          item.client,
+          item.service
+        ]
   ).filter(Boolean);
 
   // Mostra i dati della prenotazione esclusivamente come testo.
@@ -2447,7 +2519,7 @@ function openAgendaRemoval(id,isClientBooking){
 
   agendaRemovalCancel.disabled=false;
   agendaRemovalConfirm.disabled=false;
-  agendaRemovalConfirm.textContent=isClientBooking ? "Conferma disdetta" : "Conferma eliminazione";
+  agendaRemovalConfirm.textContent=isBlock ? "Conferma sblocco" : isClientBooking ? "Conferma disdetta" : "Conferma eliminazione";
 
   agendaRemovalDialog.showModal();
   agendaRemovalCancel.focus();
@@ -2478,10 +2550,13 @@ agendaRemovalConfirm.addEventListener("click",async()=>{
 
   let cancellationResult=null;
   let absenceRemoved=false;
+  let blockRemoved=false;
 
   try{
     if(action.isAbsence){
       absenceRemoved=await deleteAgendaAbsence(action.id);
+    }else if(action.isBlock){
+      blockRemoved=await deleteAgendaBlock(action.id,action.type);
     }else if(action.isClientBooking){
       cancellationResult=await cancelClientBookingByProfessional(action.id);
     }else{
@@ -2489,7 +2564,7 @@ agendaRemovalConfirm.addEventListener("click",async()=>{
     }
   }catch(error){
     console.error("Operazione sul calendario:",error);
-    if(!action.isAbsence){
+    if(!action.isAbsence && !action.isBlock){
       alert("Non è stato possibile completare l'operazione. Aggiorna il calendario e verifica lo stato dell'appuntamento.");
     }
   }finally{
@@ -2504,6 +2579,11 @@ agendaRemovalConfirm.addEventListener("click",async()=>{
     showAgendaNotice(absenceRemoved
       ? "Assenza eliminata correttamente."
       : "Non è stato possibile confermare l'eliminazione dell'assenza. Aggiorna il calendario e riprova."
+    );
+  }else if(action.isBlock){
+    showAgendaNotice(blockRemoved
+      ? "Orario sbloccato correttamente."
+      : "Non è stato possibile confermare lo sblocco. Aggiorna il calendario e riprova."
     );
   }else if(cancellationResult?.ok){
     showAgendaNotice(
