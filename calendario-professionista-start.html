@@ -15,10 +15,12 @@
   --text:#655d60;
   --appointment:#f7eef2;
   --appointment-border:#ead7de;
-  --blocked:#f5e8bc;
-  --blocked-border:#e1cfa0;
-  --absence:#dce9cf;
-  --absence-border:#bdcfad;
+  --blocked:#c4dfd6;
+  --blocked-border:#b3d0c6;
+  --blocked-gradient:radial-gradient(ellipse at center,#ffffff 8%,#e6f2ee 55%,var(--blocked) 100%);
+  --absence:#fff6bd;
+  --absence-border:#e8dca0;
+  --absence-gradient:radial-gradient(ellipse at center,#ffffff 8%,#fffbe5 55%,var(--absence) 100%);
   --shadow:0 22px 60px rgba(107,96,107,.09);
 }
 
@@ -857,7 +859,7 @@ dialog::backdrop{background:rgba(74,67,71,.22)}
 .mini-day.unavailability-block,
 .today-item.unavailability-block,
 .legend-service-color.unavailability-block{
-  background:var(--blocked);
+  background:var(--blocked-gradient);
   border-color:var(--blocked-border);
 }
 .booking.unavailability-absence,
@@ -866,7 +868,7 @@ dialog::backdrop{background:rgba(74,67,71,.22)}
 .mini-day.unavailability-absence,
 .today-item.unavailability-absence,
 .legend-service-color.unavailability-absence{
-  background:var(--absence);
+  background:var(--absence-gradient);
   border-color:var(--absence-border);
 }
 .closed-hour:has(.booking.unavailability-block),
@@ -1439,10 +1441,10 @@ function buildDisplayHours(dates){
   return hours;
 }
 const SERVICE_GROUP_COLORS={
-  "TAGLIO":"#e2d9ef",
-  "CAPELLI":"#e2d9ef",
-  "COLORE":"#f1d8e0",
-  "TRATTAMENTI":"#d9e7ea",
+  "TAGLIO":"#cbb8f6",
+  "CAPELLI":"#cbb8f6",
+  "COLORE":"#dda6b4",
+  "TRATTAMENTI":"#a6c3fa",
   "COLORE E TRATTAMENTI":"#efe0e7",
   "BARBA":"#dce2ef",
   "MANI":"#efe0e6",
@@ -1630,10 +1632,9 @@ function gradientForGroups(groups){
 
   if(colors.length===1){
     const base=colors[0];
-    const soft=mixHex(base,"#ffffff",0.48);
-    const end=mixHex(base,"#ffffff",0.22);
+    const soft=mixHex(base,"#ffffff",0.58);
 
-    return `linear-gradient(135deg,${soft} 0%,${end} 100%)`;
+    return `radial-gradient(ellipse at center,#ffffff 8%,${soft} 55%,${base} 100%)`;
   }
 
   if(colors.length===2){
@@ -1678,6 +1679,14 @@ function agendaDayStatusClass(dayEvents){
   if(!dayEvents.length)return "";
   const classes=dayEvents.map(agendaUnavailabilityClass);
   return classes[0] && classes.every(value=>value===classes[0]) ? classes[0] : "";
+}
+
+function agendaDayBookingStyle(dayEvents){
+  if(!dayEvents.length || !dayEvents.every(event=>
+    event.type==="prenotazione" || event.type==="appuntamento"
+  ))return "";
+  const background=gradientForGroups(dayEvents.flatMap(event=>eventServiceGroups(event)));
+  return background ? `background:${background};` : "";
 }
 
 function bookingStyle(event){
@@ -1781,19 +1790,19 @@ function renderServiceLegend(){
       <div class="legend-service-item">
         <span
           class="legend-service-color"
-          style="background:${escapeHtml(serviceGroupColor(group))}"
+          style="background:${escapeHtml(gradientForGroups([group]))}"
         ></span>
         <span>${escapeHtml(prettyServiceGroup(group))}</span>
       </div>
     `).join("") : `<div class="panel-sub">Aggiungi categorie e servizi per visualizzare la legenda colori.</div>`)
     + `
       <div class="legend-service-item">
-        <span class="legend-service-color unavailability-block" aria-hidden="true"></span>
-        <span>Orario bloccato</span>
-      </div>
-      <div class="legend-service-item">
         <span class="legend-service-color unavailability-absence" aria-hidden="true"></span>
         <span>Ferie / assenza</span>
+      </div>
+      <div class="legend-service-item">
+        <span class="legend-service-color unavailability-block" aria-hidden="true"></span>
+        <span>Orario bloccato</span>
       </div>
     `;
 }
@@ -2177,7 +2186,7 @@ function renderMonth(){
     return `
       <div class="month-day ${cell.muted?"muted":""}" data-month-day="${dateKey(cell.date)}">
         <div class="n">${cell.day}</div>
-        ${count ? `<div class="month-pill ${agendaDayStatusClass(dayEvents)}">${count} ${count===1?"voce":"voci"}</div>` : ""}
+        ${count ? `<div class="month-pill ${agendaDayStatusClass(dayEvents)}" style="${escapeHtml(agendaDayBookingStyle(dayEvents))}">${count} ${count===1?"voce":"voci"}</div>` : ""}
         ${count ? `<div class="month-foot">${
           dayEvents.slice(0,2).map(e=>`
             <span
@@ -2209,7 +2218,7 @@ function miniMonthHtml(year,month){
   for(let d=1;d<=days;d++){
     const date=new Date(year,month,d);
     const dayEvents=eventsForDate(date);
-    out+=`<div class="mini-day ${dayEvents.length?"has-event":""} ${agendaDayStatusClass(dayEvents)}">${d}</div>`;
+    out+=`<div class="mini-day ${dayEvents.length?"has-event":""} ${agendaDayStatusClass(dayEvents)}" style="${escapeHtml(agendaDayBookingStyle(dayEvents))}">${d}</div>`;
   }
 
   return out;
@@ -2236,7 +2245,7 @@ function renderSelectedDayPanel(){
   }
 
   selectedDayList.innerHTML=list.map(e=>`
-    <div class="today-item ${agendaUnavailabilityClass(e)}">
+    <div class="today-item ${agendaUnavailabilityClass(e)}" style="${escapeHtml(bookingStyle(e))}">
       <div class="time-label">${escapeHtml(e.type==="assenza" ? "Tutto il giorno" : e.start)}</div>
       <strong>${escapeHtml(eventLabel(e))}</strong>
       <span>${escapeHtml(
