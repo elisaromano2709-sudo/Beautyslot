@@ -15,12 +15,13 @@
   --text:#655d60;
   --appointment:#f7eef2;
   --appointment-border:#ead7de;
-  --blocked:#c4dfd6;
-  --blocked-border:#b3d0c6;
-  --blocked-gradient:radial-gradient(ellipse at center,#ffffff 8%,#e6f2ee 55%,var(--blocked) 100%);
-  --absence:#fff6bd;
-  --absence-border:#e8dca0;
-  --absence-gradient:radial-gradient(ellipse at center,#ffffff 8%,#fffbe5 55%,var(--absence) 100%);
+  --blocked:#dcece6;
+  --blocked-border:#d0e1da;
+  --blocked-gradient:radial-gradient(ellipse at center,#ffffff 8%,#f0f7f4 55%,var(--blocked) 100%);
+  --absence:#fff9d8;
+  --absence-border:#eee6bd;
+  --absence-gradient:radial-gradient(ellipse at center,#ffffff 8%,#fffdef 55%,var(--absence) 100%);
+  --agenda-hour-height:72px;
   --shadow:0 22px 60px rgba(107,96,107,.09);
 }
 
@@ -202,31 +203,109 @@ button{cursor:pointer}
   line-height:1
 }
 
-/* giorno */
-.day-column{display:grid;gap:10px}
-.day-row{
+/* Giorno e settimana: scala uniforme, un'ora = una riga. */
+.day-column{display:grid;gap:10px;min-width:0}
+.day-timeline{
   display:grid;
-  grid-template-columns:70px 1fr;
-  gap:12px;
-  align-items:stretch
+  grid-template-columns:70px minmax(0,1fr);
+  border:1px solid var(--line);
+  border-radius:17px;
+  overflow:hidden;
 }
-.day-time{
-  padding-top:13px;
-  font-size:10px;
-  font-weight:800;
-  color:#9a9094
+.week-wrap{overflow:auto}
+.week{
+  min-width:760px;
+  display:grid;
+  grid-template-columns:70px repeat(7,minmax(0,1fr));
+  border:1px solid var(--line);
+  border-radius:20px;
+  overflow:hidden;
 }
-.day-content{
+.week .day-head{
   min-height:58px;
   padding:10px;
-  border:1px solid var(--line);
-  border-radius:14px;
-  background:#fff;
-  display:flex;
-  flex-direction:column;
-  gap:8px
+  border-right:1px solid #efe7e9;
+  border-bottom:1px solid #efe7e9;
 }
+.week .day-head:nth-child(8){border-right:0}
+.day-head{
+  text-align:center;
+  background:#fcfbfc;
+  font-size:10px;
+  color:#8c8286;
+  cursor:pointer;
+}
+.day-head strong{
+  display:block;
+  margin-top:4px;
+  font-size:18px;
+  color:#685d61;
+}
+.timeline-hours,.timeline-day{min-width:0;border-right:1px solid #efe7e9}
+.week .timeline-day:last-child,.day-timeline .timeline-day{border-right:0}
+.timeline-day{position:relative;isolation:isolate;background:#fff}
+.timeline-hours .time,.timeline-day .slot{
+  height:var(--agenda-hour-height);
+  min-height:0;
+  border-bottom:1px solid #efe7e9;
+}
+/* La linea orizzontale si interrompe anche ai lati dei rettangoli.
+   Il bordo trasparente conserva esattamente altezza e posizione della riga. */
+.timeline-day .slot.timeline-crossed{border-bottom-color:transparent}
+.timeline-hours .time:last-child,.timeline-day .slot:nth-last-child(2){border-bottom:0}
+.time{
+  display:flex;
+  align-items:flex-start;
+  justify-content:center;
+  padding-top:12px;
+  font-size:10px;
+  font-weight:700;
+  color:#9b9295;
+  background:#fcfbfb;
+}
+.slot{background:#fff}
 .closed-hour{opacity:.45;background:#faf8f8}
+.timeline-events{
+  position:absolute;
+  inset:0 4px;
+  pointer-events:none;
+  z-index:1;
+}
+.timeline-events .timeline-booking{
+  position:absolute;
+  margin:0;
+  min-height:0;
+  overflow:hidden;
+  pointer-events:auto;
+  padding:7px 7px 6px 7px;
+  overflow-wrap:anywhere;
+}
+.timeline-booking strong{padding-right:17px}
+.timeline-detail{display:block}
+.timeline-events .timeline-booking.service-colored{box-shadow:none}
+.timeline-booking .event-delete{top:5px;right:5px}
+.timeline-booking.timeline-compact{
+  padding:2px 19px 2px 4px;
+  border-radius:7px;
+}
+.timeline-compact strong{
+  padding-right:0;
+  font-size:9px;
+  line-height:12px;
+  margin:0;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.timeline-compact .event-delete{
+  top:2px;
+  right:2px;
+  width:14px;
+  height:14px;
+  font-size:11px;
+}
+.timeline-booking.timeline-tiny{padding:0;border-width:0;border-radius:4px}
+.timeline-tiny strong,.timeline-tiny .timeline-detail,.timeline-tiny .event-delete{display:none}
 .empty-note{
   padding:20px;
   border:1px dashed var(--line);
@@ -234,62 +313,8 @@ button{cursor:pointer}
   text-align:center;
   font-size:11px;
   line-height:1.6;
-  color:var(--muted)
+  color:var(--muted);
 }
-
-/* settimana */
-.week-wrap{overflow:auto}
-.week{
-  min-width:760px;
-  display:grid;
-  grid-template-columns:70px repeat(7,1fr);
-  gap:0;
-  border:1px solid var(--line);
-  border-radius:20px;
-  overflow:hidden
-}
-.week>div{
-  min-height:76px;
-  border-right:1px solid #efe7e9;
-  border-bottom:1px solid #efe7e9;
-  padding:10px
-}
-.week>div:nth-child(8n){border-right:0}
-
-.week .slot{
-  min-height:62px;
-  display:flex;
-  flex-direction:column;
-  gap:8px;
-}
-.week .time{
-  min-height:62px;
-  display:flex;
-  align-items:flex-start;
-  justify-content:center;
-  padding-top:12px;
-}
-.time{
-  font-size:10px;
-  font-weight:700;
-  color:#9b9295;
-  background:#fcfbfb
-}
-.day-head{
-  min-height:58px!important;
-  text-align:center;
-  background:#fcfbfc;
-  font-size:10px;
-  color:#8c8286;
-  cursor:pointer
-}
-.day-head strong{
-  display:block;
-  margin-top:4px;
-  font-size:18px;
-  color:#685d61
-}
-.slot{position:relative;background:#fff}
 
 /* mese */
 .month-head{
@@ -530,8 +555,11 @@ button{cursor:pointer}
   padding:13px;
   border:1px solid var(--line);
   border-radius:15px;
-  background:#fff
+  background:#fff;
+  position:relative;
+  padding-right:35px;
 }
+.today-item .event-delete{top:10px;right:10px}
 .today-item .time-label{
   font-size:10px;
   font-weight:800;
@@ -870,10 +898,6 @@ dialog::backdrop{background:rgba(74,67,71,.22)}
 .legend-service-color.unavailability-absence{
   background:var(--absence-gradient);
   border-color:var(--absence-border);
-}
-.closed-hour:has(.booking.unavailability-block),
-.closed-hour:has(.booking.unavailability-absence){
-  opacity:1;
 }
 </style>
 </head>
@@ -1372,79 +1396,72 @@ function isAvailableAt(date,hour){
   return h>=day.start && h<day.end;
 }
 
-function hourNumber(value,fallback){
-  const raw=String(value || "");
-  const [h,m]=raw.split(":").map(Number);
+// Orologio civile del giorno, espresso in minuti, senza arrotondare gli eventi.
+function timelineMinutes(value){
+  const match=/^(\d{1,2}):(\d{2})(?::\d{2})?$/.exec(String(value || ""));
+  if(!match)return null;
+  const h=Number(match[1]),m=Number(match[2]);
+  return h>=0 && h<=24 && m>=0 && m<60 && (h!==24 || m===0)
+    ? h*60+m : null;
+}
 
-  if(!Number.isFinite(h)){
-    return fallback;
+function timelineEventInterval(event){
+  if(event.type==="assenza")return {start:0,end:1440,allDay:true};
+  const start=timelineMinutes(event.start);
+  let end=timelineMinutes(event.end);
+  if(start===null || start>=1440)return null;
+  if(end===null || end<=start){
+    const duration=Number(event.duration);
+    if(!Number.isFinite(duration) || duration<=0)return null;
+    end=start+duration;
   }
-
-  return {
-    hour:h,
-    minute:Number.isFinite(m) ? m : 0
-  };
+  end=Math.min(1440,end);
+  return end>start ? {start,end,allDay:false} : null;
 }
 
 function displayHourRangeForDates(dates){
-  const active=dates
-    .map(date=>getAvailabilityForDate(date))
-    .filter(item=>item?.enabled);
-
-  if(!active.length){
-    return {
-      start:9,
-      end:19
-    };
+  // Mantiene gli orari abituali, estendendo la griglia se un impegno è fuori apertura.
+  let minStart=Infinity,maxEnd=-Infinity;
+  for(const date of dates){
+    const availability=getAvailabilityForDate(date);
+    if(availability?.enabled){
+      const start=timelineMinutes(availability.start);
+      const end=timelineMinutes(availability.end);
+      if(start!==null && end!==null && end>start){
+        minStart=Math.min(minStart,start);
+        maxEnd=Math.max(maxEnd,end);
+      }
+    }
+  }
+  if(!Number.isFinite(minStart) || !Number.isFinite(maxEnd)){
+    minStart=9*60;
+    maxEnd=19*60;
   }
 
-  let minStart=24;
-  let maxEnd=0;
-
-  active.forEach(item=>{
-    const start=hourNumber(item.start,9);
-    const end=hourNumber(item.end,19);
-
-    minStart=Math.min(
-      minStart,
-      start.hour
-    );
-
-    maxEnd=Math.max(
-      maxEnd,
-      end.hour + (end.minute>0 ? 1 : 0)
-    );
-  });
-
+  for(const date of dates){
+    for(const event of eventsForDate(date)){
+      const interval=timelineEventInterval(event);
+      // Un'assenza occupa tutta la fascia visibile, senza forzare 24 ore di griglia.
+      if(!interval || interval.allDay)continue;
+      minStart=Math.min(minStart,interval.start);
+      maxEnd=Math.max(maxEnd,interval.end);
+    }
+  }
   return {
-    start:Math.max(0,minStart),
-    end:Math.min(23,maxEnd)
+    start:Math.max(0,Math.floor(minStart/60)),
+    end:Math.min(24,Math.ceil(maxEnd/60))
   };
 }
 
 function buildDisplayHours(dates){
-  const range=
-    displayHourRangeForDates(dates);
-
-  const hours=[];
-
-  // Ogni riga rappresenta l'ora che inizia a "hour".
-  // Se il salone chiude alle 19:00, l'ultima casella è 18:00–19:00.
-  for(
-    let hour=range.start;
-    hour<range.end;
-    hour++
-  ){
-    hours.push(hour);
-  }
-
-  return hours;
+  const range=displayHourRangeForDates(dates);
+  return Array.from({length:range.end-range.start},(_,i)=>range.start+i);
 }
 const SERVICE_GROUP_COLORS={
-  "TAGLIO":"#cbb8f6",
-  "CAPELLI":"#cbb8f6",
-  "COLORE":"#dda6b4",
-  "TRATTAMENTI":"#a6c3fa",
+  "TAGLIO":"#e0d4f7",
+  "CAPELLI":"#e0d4f7",
+  "COLORE":"#edcdd5",
+  "TRATTAMENTI":"#ccdef9",
   "COLORE E TRATTAMENTI":"#efe0e7",
   "BARBA":"#dce2ef",
   "MANI":"#efe0e6",
@@ -2022,43 +2039,99 @@ function renderAll(){
   renderServiceLegend();
 }
 
-function renderDay(){
-  const dayEvents=eventsForDate(selectedDate);
-  const hours=
-    buildDisplayHours([selectedDate]);
+function layoutTimelineEvents(dayEvents,hours){
+  if(!hours.length)return [];
+  const first=hours[0]*60,last=(hours[hours.length-1]+1)*60;
+  const total=last-first;
+  const items=dayEvents.map(event=>{
+    const interval=timelineEventInterval(event);
+    if(!interval)return null;
+    const start=Math.max(first,interval.start);
+    const end=Math.min(last,interval.end);
+    return end>start ? {event,start,end,allDay:interval.allDay} : null;
+  }).filter(Boolean).sort((a,b)=>a.start-b.start || b.end-a.end);
 
-  dayColumn.innerHTML=hours.map(hour=>{
-    const matching=dayEvents.filter(e=>{
-      const sh=Number((e.start||"00:00").slice(0,2));
-      return sh===hour || (e.type==="assenza" && hour===9);
-    });
-
-    return `
-      <div class="day-row">
-        <div class="day-time">${pad(hour)}:00</div>
-        <div class="day-content${isAvailableAt(selectedDate,hour)?"":" closed-hour"}">
-          ${matching.map(renderBooking).join("")}
-        </div>
-      </div>
-    `;
-  }).join("");
-
-  if(!dayEvents.length){
-    dayColumn.insertAdjacentHTML("afterbegin",`
-      <div class="empty-note">
-        Nessun appuntamento, prenotazione, blocco o assenza per questa giornata.
-      </div>
-    `);
+  // Gruppi di intervalli sovrapposti: ogni voce ha una corsia orizzontale propria.
+  const groups=[];
+  let group=[],groupEnd=-1;
+  for(const item of items){
+    if(group.length && item.start>=groupEnd){
+      groups.push(group);
+      group=[];
+      groupEnd=-1;
+    }
+    group.push(item);
+    groupEnd=Math.max(groupEnd,item.end);
   }
+  if(group.length)groups.push(group);
+
+  return groups.flatMap(group=>{
+    const trackEnds=[];
+    for(const item of group){
+      let track=trackEnds.findIndex(end=>end<=item.start);
+      if(track<0)track=trackEnds.length;
+      trackEnds[track]=item.end;
+      item.track=track;
+    }
+    const count=trackEnds.length;
+    return group.map(item=>({
+      ...item,
+      top:(item.start-first)*100/total,
+      height:(item.end-item.start)*100/total,
+      left:item.track*100/count,
+      width:100/count
+    }));
+  });
 }
 
-function renderBooking(event){
+function renderTimelineHourLabels(hours){
+  return `<div class="timeline-hours">${hours.map(hour=>
+    `<div class="time">${pad(hour)}:00</div>`
+  ).join("")}</div>`;
+}
+
+function renderTimelineDay(date,hours){
+  const placements=layoutTimelineEvents(eventsForDate(date),hours);
+  const cells=hours.map(hour=>{
+    const boundary=(hour+1)*60;
+    // Rimuovi la linea in questa sola colonna quando attraversa l'interno di un impegno.
+    // Se l'impegno termina o comincia esattamente al confine, la linea resta.
+    const crossed=placements.some(item=>item.start<boundary && boundary<item.end);
+    return `<div class="slot${isAvailableAt(date,hour)?"":" closed-hour"}${crossed?" timeline-crossed":""}" aria-hidden="true"></div>`;
+  }).join("");
+  const cards=placements.map(item=>renderBooking(item.event,item)).join("");
+  return `<div class="timeline-day" aria-label="${escapeHtml(longDate(date))}">
+    ${cells}<div class="timeline-events">${cards}</div>
+  </div>`;
+}
+
+function renderDay(){
+  const dayEvents=eventsForDate(selectedDate);
+  const hours=buildDisplayHours([selectedDate]);
+  dayColumn.innerHTML=`
+    ${!dayEvents.length ? '<div class="empty-note">Nessun appuntamento, prenotazione, blocco o assenza per questa giornata.</div>' : ""}
+    <div class="day-timeline">
+      ${renderTimelineHourLabels(hours)}
+      ${renderTimelineDay(selectedDate,hours)}
+    </div>`;
+}
+
+function renderEventDelete(event){
+  return event.type==="prenotazione"
+    ? `<button class="event-delete" type="button"
+         data-cancel-client-booking="${escapeHtml(event.id)}"
+         title="Disdici appuntamento cliente" aria-label="Disdici appuntamento cliente">×</button>`
+    : `<button class="event-delete" type="button"
+         data-delete-event="${escapeHtml(event.id)}"
+         title="Elimina" aria-label="Elimina voce dal calendario">×</button>`;
+}
+
+function renderBooking(event,placement){
   const timeText=event.type==="assenza"
     ? "Tutto il giorno"
     : `${event.start}${event.end ? "–"+event.end : ""}`;
 
   let detail="";
-
   if(event.type==="prenotazione"){
     detail=`Prenotazione cliente · ${event.service || "Servizio"}`;
   }else if(event.type==="appuntamento"){
@@ -2067,38 +2140,27 @@ function renderBooking(event){
     detail=event.reason || eventLabel(event);
   }
 
-  const serviceGroups=
-    eventServiceGroups(event);
-
-  const colored=
-    serviceGroups.length &&
-    (
-      event.type==="prenotazione" ||
-      event.type==="appuntamento"
-    );
-
+  const serviceGroups=eventServiceGroups(event);
+  const colored=serviceGroups.length &&
+    (event.type==="prenotazione" || event.type==="appuntamento");
+  const heading=timeText+(event.client ? " · "+event.client : "");
+  const label=heading+" · "+detail;
+  const duration=placement.end-placement.start;
+  const compact=duration<45 ? " timeline-compact" : "";
+  const tiny=duration<15 ? " timeline-tiny" : "";
+  // Percentuali rispetto alla stessa altezza delle righe: posizione e altezza al minuto.
+  const pct=value=>Number(value.toFixed(8))+"%";
+  const geometry=`top:${pct(placement.top)};height:${pct(placement.height)};left:${pct(placement.left)};width:${pct(placement.width)};`;
   return `
     <div
-      class="booking ${event.type!=="prenotazione" && event.type!=="appuntamento" ? "block" : ""} ${colored ? "service-colored" : ""} ${agendaUnavailabilityClass(event)}"
-      style="${escapeHtml(bookingStyle(event))}"
+      class="booking timeline-booking${compact}${tiny} ${event.type!=="prenotazione" && event.type!=="appuntamento" ? "block" : ""} ${colored ? "service-colored" : ""} ${agendaUnavailabilityClass(event)}"
+      style="${escapeHtml(bookingStyle(event)+geometry)}"
+      title="${escapeHtml(label)}"
+      aria-label="${escapeHtml(label)}"
     >
-      <strong>${escapeHtml(timeText + (event.client ? " · "+event.client : ""))}</strong>
-      ${escapeHtml(detail)}
-      ${
-        event.type==="prenotazione"
-          ? `<button
-               class="event-delete"
-               type="button"
-               data-cancel-client-booking="${escapeHtml(event.id)}"
-               title="Disdici appuntamento cliente"
-             >×</button>`
-          : `<button
-               class="event-delete"
-               type="button"
-               data-delete-event="${escapeHtml(event.id)}"
-               title="Elimina"
-             >×</button>`
-      }
+      <strong>${escapeHtml(heading)}</strong>
+      <span class="timeline-detail">${escapeHtml(detail)}</span>
+      ${renderEventDelete(event)}
     </div>
   `;
 }
@@ -2113,37 +2175,16 @@ function getWeekStart(date){
 
 function renderWeek(){
   const start=getWeekStart(selectedDate);
-  let html=`<div class="day-head"></div>`;
-  const days=[];
-
-  for(let i=0;i<7;i++){
-    const d=new Date(start);
-    d.setDate(start.getDate()+i);
-    days.push(d);
-    html+=`<div class="day-head" data-open-day="${dateKey(d)}">${WEEKDAY_NAMES[i]}<strong>${d.getDate()}</strong></div>`;
-  }
-
-  const weekHours=
-    buildDisplayHours(days);
-
-  weekHours.forEach(hour=>{
-    html+=`<div class="time">${pad(hour)}:00</div>`;
-
-    days.forEach(d=>{
-      const list=eventsForDate(d).filter(e=>{
-        const sh=Number((e.start||"09:00").slice(0,2));
-
-        return (
-          sh===hour ||
-          (e.type==="assenza" && hour===9)
-        );
-      });
-
-      html+=`<div class="slot ${isAvailableAt(d,hour)?"":"closed-hour"}">${list.map(renderBooking).join("")}</div>`;
-    });
+  const days=Array.from({length:7},(_,i)=>{
+    const date=new Date(start);
+    date.setDate(start.getDate()+i);
+    return date;
   });
-
-  weekGrid.innerHTML=html;
+  const hours=buildDisplayHours(days);
+  const headers='<div class="day-head"></div>'+days.map((date,i)=>
+    `<div class="day-head" data-open-day="${dateKey(date)}">${WEEKDAY_NAMES[i]}<strong>${date.getDate()}</strong></div>`
+  ).join("");
+  weekGrid.innerHTML=headers+renderTimelineHourLabels(hours)+days.map(date=>renderTimelineDay(date,hours)).join("");
 }
 
 function calendarCells(year,month){
@@ -2255,6 +2296,7 @@ function renderSelectedDayPanel(){
             ? `${e.service || "Appuntamento"}${e.duration ? " · "+e.duration+" min" : ""}`
             : (e.end ? `Fino alle ${e.end}` : "")
       )}</span>
+      ${renderEventDelete(e)}
     </div>
   `).join("");
 }
