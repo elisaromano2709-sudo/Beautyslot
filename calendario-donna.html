@@ -246,6 +246,32 @@
       cursor:not-allowed;
       text-decoration:line-through;
     }
+    .day.holiday{
+      opacity:1;
+      background:#edd7dd;
+      border-color:#cea7b1;
+      color:#80545e;
+      cursor:not-allowed;
+      text-decoration:none;
+      gap:6px;
+    }
+    .day.holiday.today{
+      box-shadow:inset 0 0 0 1px var(--accent);
+    }
+    .day .holiday-label{
+      display:block;
+      max-width:100%;
+      font-size:clamp(8px,1.2vw,11px);
+      font-weight:600;
+      letter-spacing:.03em;
+      line-height:1.15;
+      color:#80545e;
+      text-decoration:none;
+    }
+    @media(max-width:460px){
+      .day.holiday{gap:4px;padding-inline:1px}
+      .day .holiday-label{font-size:8px;letter-spacing:0}
+    }
     .times-wrap{margin-top:28px}
     .times{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
     .time{
@@ -665,6 +691,9 @@
 
     // Agenda reale condivisa con il professionista.
     let serverBookings = [];
+    let remoteAgendaReady = false;
+    let remoteAgendaLastDate = "";
+    let monthNavigationBusy = false;
     let remoteAvailability = {};
     let remoteMonthlyAvailability = {};
 
@@ -870,11 +899,17 @@
     }
 
     async function refreshRemoteCalendarData(){
-      if(!professionalUserId) return;
+      if(!professionalUserId) return true;
 
       const from = new Date();
       from.setHours(0,0,0,0);
-      const to = addDays(from, 370);
+      // Copre anche i mesi futuri visualizzati oltre la finestra iniziale.
+      const defaultEnd = addDays(from, 370);
+      const shownEnd = new Date(shownYear, shownMonth + 1, 0);
+      const latestEnd = selectedDate
+        ? Math.max(defaultEnd.getTime(), shownEnd.getTime(), selectedDate.getTime())
+        : Math.max(defaultEnd.getTime(), shownEnd.getTime());
+      const to = new Date(latestEnd);
 
       const [
         { data:busyRows, error:busyError },
@@ -899,15 +934,18 @@
           .eq("professionista_user_id",professionalUserId)
       ]);
 
-      if(busyError){
-        console.warn("Slot occupati non caricati:",busyError.message);
+      if(busyError || !Array.isArray(busyRows)){
+        remoteAgendaReady=false;
+        console.warn("Slot occupati non caricati:",busyError?.message || "Risposta non disponibile");
       }else{
-        serverBookings=(busyRows || []).map(row=>({
+        serverBookings=busyRows.map(row=>({
           date:String(row.data_giorno),
           start:timeToMinutes(timeShort(row.ora_inizio)),
           end:timeToMinutes(timeShort(row.ora_fine)),
-          type:row.tipo || "prenotazione"
+          type:row.tipo || ""
         }));
+        remoteAgendaReady=true;
+        remoteAgendaLastDate=dateKey(to);
       }
 
       if(availabilityError){
@@ -943,6 +981,7 @@
           };
         });
       }
+      return remoteAgendaReady;
     }
 
     async function saveBookingToSupabase(user, bookingName, bookedTime, bookedEnd){
@@ -1359,7 +1398,47 @@
       );
     }
 
+    function dayClosureLabel(date){
+      if(!date)return "";
+      const key=dateKey(date);
+      const rows=serverBookings.filter(booking=>booking.date===key);
+      if(rows.some(booking=>
+        ["assenza","ferie"].includes(String(booking.type || "").trim().toLowerCase())
+      ))return "Ferie";
+      // Compatibilità con risposte che non espongono il tipo dell'impegno:
+      // un intervallo di giornata intera è indisponibile, ma non lo chiamiamo
+      // ferie senza una conferma del tipo.
+      if(rows.some(booking=>booking.start===0 && booking.end>=1439))return "Chiuso";
+      return "";
+    }
+
+    function isHolidayDate(date){
+      return Boolean(dayClosureLabel(date));
+    }
+
+    function agendaDateKnown(date){
+      if(!date)return false;
+      return !professionalUserId ||
+        (remoteAgendaReady && dateKey(date)<=remoteAgendaLastDate);
+    }
+
+    function clearHolidaySelection(){
+      if(!selectedDate || !agendaDateKnown(selectedDate) || !isHolidayDate(selectedDate))return;
+      const closureLabel=dayClosureLabel(selectedDate);
+      selectedDate=null;
+      selectedTime=null;
+      document.getElementById("sumDate").textContent="Seleziona un giorno";
+      document.getElementById("sumTime").textContent="Seleziona un orario";
+      bookButton.textContent="Conferma prenotazione";
+      showSlotWarning(closureLabel==="Ferie"
+        ? "Il salone è chiuso per ferie nella giornata selezionata. Scegli un altro giorno."
+        : "Il salone non è disponibile nella giornata selezionata. Scegli un altro giorno.");
+      renderTimes();
+      updateBookButton();
+    }
+
     function renderMonth(){
+      clearHolidaySelection();
       daysBox.innerHTML = "";
 
       monthLabel.textContent = MONTHS[shownMonth] + " " + shownYear;
@@ -1391,24 +1470,35 @@
         const d = new Date(shownYear, shownMonth, dayNumber);
         const past = d < today;
         const sunday = d.getDay() === 0;
+        const closureLabel = dayClosureLabel(d);
+        const holiday = Boolean(closureLabel);
+        const selectable = !past && !sunday && !holiday &&
+          !monthNavigationBusy && agendaDateKnown(d);
 
         if(d.toDateString() === today.toDateString()){
           btn.classList.add("today");
         }
 
-        if(past || sunday){
+        if(!selectable){
           btn.classList.add("disabled");
           btn.disabled = true;
         }
 
-        if(selectedDate && d.toDateString() === selectedDate.toDateString()){
+        if(holiday){
+          btn.classList.add("holiday");
+          btn.title=closureLabel==="Ferie" ? "Chiuso per ferie" : "Non disponibile per l'intera giornata";
+          btn.setAttribute("aria-label",formatLongDate(d)+", "+btn.title.toLowerCase());
+        }else if(selectable && selectedDate && d.toDateString() === selectedDate.toDateString()){
           btn.classList.add("selected");
         }
 
-        btn.innerHTML = '<span class="num">' + dayNumber + '</span>';
+        btn.innerHTML = '<span class="num">' + dayNumber + '</span>' +
+          (holiday ? '<span class="holiday-label">'+closureLabel+'</span>' : '');
 
-        if(!past && !sunday){
+        if(selectable){
           btn.addEventListener("click", () => {
+            // Evita selezioni obsolete durante l'aggiornamento dell'agenda.
+            if(monthNavigationBusy || !agendaDateKnown(d) || isHolidayDate(d))return;
             selectedDate = new Date(d);
             selectedTime = null;
 
@@ -1701,6 +1791,13 @@
       - available: prenotabile
     */
     function getSlotStatus(time){
+      if(selectedDate && isHolidayDate(selectedDate)){
+        return {status:"occupied",reason:dayClosureLabel(selectedDate)==="Ferie"
+          ? "Il salone è chiuso per ferie." : "Il salone non è disponibile per l'intera giornata."};
+      }
+      if(selectedDate && (!agendaDateKnown(selectedDate) || monthNavigationBusy)){
+        return {status:"occupied",reason:"Disponibilità in aggiornamento. Riprova tra poco."};
+      }
       if(!selectedDate || !selectedServices.length){
         return {
           status:"invalid",
@@ -1767,6 +1864,18 @@
         return;
       }
 
+      if(isHolidayDate(selectedDate)){
+        timesBox.innerHTML = '<div class="empty" style="grid-column:1/-1">'+
+          (dayClosureLabel(selectedDate)==="Ferie"
+            ? "Il salone è chiuso per ferie." : "Il salone non è disponibile per l'intera giornata.")+'</div>';
+        return;
+      }
+
+      if(!agendaDateKnown(selectedDate) || monthNavigationBusy){
+        timesBox.innerHTML = '<div class="empty" style="grid-column:1/-1">Le disponibilità non sono ancora aggiornate.</div>';
+        return;
+      }
+
       if(!selectedServices.length){
         timesBox.innerHTML = '<div class="empty" style="grid-column:1/-1">Seleziona prima almeno un trattamento per calcolare gli orari disponibili.</div>';
         return;
@@ -1826,8 +1935,11 @@
       const bookingName = bookingNameInput.value.trim();
       bookButton.disabled = !(
         calendarAllowed &&
+        !monthNavigationBusy &&
         selectedServices.length &&
         selectedDate &&
+        agendaDateKnown(selectedDate) &&
+        !isHolidayDate(selectedDate) &&
         selectedTime &&
         bookingName
       );
@@ -1835,29 +1947,47 @@
 
     bookingNameInput.addEventListener("input", updateBookButton);
 
-    document.getElementById("prevMonth").addEventListener("click", () => {
-      const now = new Date();
-      const currentMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-      const candidate = new Date(shownYear, shownMonth - 1, 1);
+    async function navigateCalendarMonth(delta){
+      if(monthNavigationBusy)return;
+      const now=new Date();
+      const candidate=new Date(shownYear,shownMonth+delta,1);
+      const currentMonthStart=new Date(now.getFullYear(),now.getMonth(),1);
+      if(candidate<currentMonthStart)return;
 
-      if(candidate >= currentMonthStart){
-        shownMonth--;
-        if(shownMonth < 0){
-          shownMonth = 11;
-          shownYear--;
-        }
-        renderMonth();
-      }
-    });
-
-    document.getElementById("nextMonth").addEventListener("click", () => {
-      shownMonth++;
-      if(shownMonth > 11){
-        shownMonth = 0;
-        shownYear++;
-      }
+      shownYear=candidate.getFullYear();
+      shownMonth=candidate.getMonth();
+      monthNavigationBusy=true;
+      const prev=document.getElementById("prevMonth");
+      const next=document.getElementById("nextMonth");
+      prev.disabled=true;
+      next.disabled=true;
+      daysBox.setAttribute("aria-busy","true");
       renderMonth();
-    });
+      renderTimes();
+      updateBookButton();
+
+      let updated=false;
+      try{
+        updated=await refreshRemoteCalendarData();
+      }catch(error){
+        remoteAgendaReady=false;
+        console.warn("Aggiornamento calendario:",error);
+      }finally{
+        monthNavigationBusy=false;
+        prev.disabled=false;
+        next.disabled=false;
+        daysBox.removeAttribute("aria-busy");
+        renderMonth();
+        renderTimes();
+        updateBookButton();
+      }
+      if(!updated){
+        showSlotWarning("Non è stato possibile aggiornare le disponibilità. Ricarica la pagina e riprova.");
+      }
+    }
+
+    document.getElementById("prevMonth").addEventListener("click",()=>navigateCalendarMonth(-1));
+    document.getElementById("nextMonth").addEventListener("click",()=>navigateCalendarMonth(1));
 
     function buildPendingBooking(bookingName){
       return {
@@ -1905,7 +2035,7 @@
     }
 
     bookButton.addEventListener("click", async () => {
-      if(!calendarAllowed) return;
+      if(!calendarAllowed || monthNavigationBusy) return;
       const bookingName = bookingNameInput.value.trim();
 
       if(!(
@@ -1924,6 +2054,32 @@
       const access = await checkCalendarAccess();
       if(!access.ok){
         blockCalendar(access.message);
+        return;
+      }
+
+      // Rileggi le disponibilità prima di procedere: il salone potrebbe avere
+      // impostato le ferie dopo l'apertura della pagina.
+      const checkedDate=selectedDate ? dateKey(selectedDate) : "";
+      const checkedTime=selectedTime;
+      let agendaUpdated=false;
+      try{
+        agendaUpdated=await refreshRemoteCalendarData();
+      }catch(error){
+        remoteAgendaReady=false;
+        console.warn("Verifica disponibilità:",error);
+      }
+      renderMonth();
+      renderTimes();
+      updateBookButton();
+      if(!agendaUpdated){
+        showSlotWarning("Non è stato possibile verificare le disponibilità. Ricarica la pagina e riprova.");
+        return;
+      }
+      if(!selectedDate || dateKey(selectedDate)!==checkedDate ||
+         selectedTime!==checkedTime || monthNavigationBusy)return;
+      if(isHolidayDate(selectedDate)){
+        clearHolidaySelection();
+        renderMonth();
         return;
       }
 
@@ -2004,6 +2160,7 @@
         selectedTime=null;
         document.getElementById("sumTime").textContent=
           "Seleziona un orario";
+        renderMonth();
         renderTimes();
         updateBookButton();
         return;
@@ -2073,7 +2230,10 @@
     async function initCalendar(){
       try{
         if(!await loadDynamicProfessional()) return;
-        await refreshRemoteCalendarData();
+        if(!await refreshRemoteCalendarData()){
+          blockCalendar("Non è stato possibile verificare le disponibilità del salone. Ricarica la pagina e riprova.");
+          return;
+        }
 
         calendarAllowed = true;
         renderServices();
