@@ -759,7 +759,7 @@
           "Categorie e trattamenti personalizzati non caricati:",
           error.message
         );
-        return false;
+        throw new Error("Non è stato possibile verificare i servizi del salone.");
       }
 
       if(!Array.isArray(rows) || !rows.length){
@@ -950,6 +950,11 @@
         return {ok:false, message:"Questo salone non ha il calendario Beautyslot attivo."};
       }
 
+      const compatibilityError=getColorCompatibilityError(selectedServices);
+      if(compatibilityError){
+        return {ok:false,compatibility:true,message:compatibilityError};
+      }
+
       // La verifica definitiva viene comunque eseguita da Supabase al salvataggio.
       const payload={
         professionista_user_id:professionalUserId,
@@ -980,6 +985,14 @@
         .single();
 
       if(error){
+        const reason=String(error.message || "");
+        if(reason.includes("BS_COLORE_NON_COMPATIBILE")){
+          return {ok:false,compatibility:true,message:COLOR_COMPATIBILITY_MESSAGE};
+        }
+        if(reason.includes("BS_SERVIZI_AGGIORNATI")){
+          return {ok:false,compatibility:true,message:SERVICE_CATALOG_CHANGED_MESSAGE};
+        }
+
         // Una disattivazione avvenuta dopo l'apertura invalida il calendario.
         const access = await checkCalendarAccess();
         if(!access.ok){
@@ -1048,7 +1061,46 @@
       return selectedServices.map(service => service.name);
     }
 
+    const COLOR_COMPATIBILITY_MESSAGE =
+      "Per tutelare la salute dei capelli, il salone non consente di abbinare il colore a questo trattamento nello stesso appuntamento. Ti invitiamo a prenotarli separatamente.";
+    const SERVICE_CATALOG_CHANGED_MESSAGE =
+      "I servizi del salone sono stati aggiornati. Aggiorna il calendario e seleziona nuovamente i trattamenti.";
+
+    function compatibilityGroup(service){
+      const id=String(service?.groupId || "").trim().toLowerCase();
+      const name=String(service?.group || "").trim().toLowerCase();
+      return id==="colore" || id==="trattamenti" ? id : name;
+    }
+
+    function sameServiceGroup(left,right){
+      const leftGroup=compatibilityGroup(left);
+      const rightGroup=compatibilityGroup(right);
+      if(["colore","trattamenti"].includes(leftGroup) ||
+         ["colore","trattamenti"].includes(rightGroup)){
+        return leftGroup===rightGroup;
+      }
+      return left.group===right.group;
+    }
+
+    function colorCompatibilityMessage(treatment){
+      return "Per tutelare la salute dei capelli, il salone non consente di abbinare il colore a “" +
+        treatment.name + "” nello stesso appuntamento. Ti invitiamo a prenotarli separatamente.";
+    }
+
+    function getColorCompatibilityError(services){
+      if(!services.some(service=>compatibilityGroup(service)==="colore"))return "";
+      const incompatible=services.find(service=>
+        compatibilityGroup(service)==="trattamenti" &&
+        !treatmentCanCombineWithColor(service)
+      );
+      return incompatible ? colorCompatibilityMessage(incompatible) : "";
+    }
+
     function treatmentCanCombineWithColor(treatment){
+      // Per un salone reale serve un consenso esplicito, non un valore nullo.
+      if(professionalUserId || treatment?.dynamicSaved === true){
+        return treatment?.colorCompatible === true;
+      }
       if(treatment?.colorCompatible === true)return true;
       if(treatment?.colorCompatible === false)return false;
 
@@ -1062,6 +1114,7 @@
     function showCompatibilityAlert(message){
       compatibilityAlert.textContent = message;
       compatibilityAlert.classList.add("show");
+      compatibilityAlert.scrollIntoView({block:"nearest",behavior:"smooth"});
     }
 
     function clearCompatibilityAlert(){
@@ -1109,43 +1162,27 @@
         return;
       }
 
+      let nextServices;
+
       if(salon.category === "Parrucchiere"){
-        const selectedColor = getSelectedServiceByGroup("COLORE");
-        const selectedTreatment = getSelectedServiceByGroup("TRATTAMENTI");
-
-        if(service.group === "COLORE" && selectedTreatment){
-          if(!treatmentCanCombineWithColor(selectedTreatment)){
-            showCompatibilityAlert(
-              selectedTreatment.name +
-              " non può essere abbinato al colore. " +
-              "Questa combinazione è stata esclusa dal professionista per tutelare la salute dei capelli e garantire il corretto risultato dei trattamenti scelti."
-            );
-            return;
-          }
-        }
-
-        if(service.group === "TRATTAMENTI" && selectedColor){
-          if(!treatmentCanCombineWithColor(service)){
-            showCompatibilityAlert(
-              service.name +
-              " non può essere abbinato al colore. " +
-              "Questa combinazione è stata esclusa dal professionista per tutelare la salute dei capelli e garantire il corretto risultato dei trattamenti scelti."
-            );
-            return;
-          }
-        }
-
-        selectedServices = selectedServices.filter(
-          selected => selected.group !== service.group
-        );
-        selectedServices.push(service);
+        nextServices=[
+          ...selectedServices.filter(selected=>!sameServiceGroup(selected,service)),
+          service
+        ];
       }else if(salon.category === "EstetistaCompleta"){
-        // Nel centro estetico demo ogni servizio può essere aggiunto agli altri,
-        // anche quando appartiene alla stessa macro-categoria.
-        selectedServices.push(service);
+        // Conserva la combinabilità delle altre prestazioni.
+        nextServices=[...selectedServices,service];
       }else{
-        selectedServices = [service];
+        nextServices=[service];
       }
+
+      const compatibilityError=getColorCompatibilityError(nextServices);
+      if(compatibilityError){
+        showCompatibilityAlert(compatibilityError);
+        return;
+      }
+
+      selectedServices=nextServices;
 
       selectedTime = null;
 
@@ -1878,6 +1915,12 @@
         bookingName
       )) return;
 
+      const compatibilityError=getColorCompatibilityError(selectedServices);
+      if(compatibilityError){
+        showCompatibilityAlert(compatibilityError);
+        return;
+      }
+
       const access = await checkCalendarAccess();
       if(!access.ok){
         blockCalendar(access.message);
@@ -1953,7 +1996,11 @@
         );
 
       if(!serverResult.ok){
-        showSlotWarning(serverResult.message);
+        if(serverResult.compatibility){
+          showCompatibilityAlert(serverResult.message);
+        }else{
+          showSlotWarning(serverResult.message);
+        }
         selectedTime=null;
         document.getElementById("sumTime").textContent=
           "Seleziona un orario";
