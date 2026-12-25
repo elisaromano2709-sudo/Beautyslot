@@ -163,6 +163,22 @@ button{cursor:pointer}
   color:var(--muted);
   line-height:1.5
 }
+/* Navigazione delle viste giorno e settimana. */
+.calendar-period-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.calendar-period-copy{flex:1 1 240px;min-width:0}
+.calendar-period-nav{display:flex;align-items:center;gap:8px;flex:0 0 auto}
+.calendar-period-nav[hidden]{display:none}
+.calendar-period-nav .month-arrow{flex:0 0 38px;line-height:1;font-size:24px;padding:0}
+.calendar-today{
+  height:38px;padding:0 13px;border:1px solid var(--line);border-radius:999px;
+  background:#fff;color:#816971;font-size:11px;font-weight:800;
+}
+.calendar-period-nav button:hover{background:#f8edf1;border-color:#dcc8cf}
+.calendar-period-nav button:focus-visible{outline:2px solid var(--rose);outline-offset:3px}
+@media(max-width:600px){
+  .calendar-period-copy{flex-basis:100%}
+  .calendar-period-nav{margin-left:auto}
+}
 .view{display:none;margin-top:20px}
 .view.active{display:block}
 
@@ -283,6 +299,8 @@ button{cursor:pointer}
 .timeline-booking strong{padding-right:17px}
 .timeline-detail{display:block}
 .timeline-events .timeline-booking.service-colored{box-shadow:none}
+/* Solo nella vista Giorno: ferie e assenze a tutta altezza, larghe un quarto. */
+.day-timeline .timeline-events .timeline-booking.unavailability-absence{max-width:25%}
 .timeline-booking .event-delete{top:5px;right:5px}
 .timeline-booking.timeline-compact{
   padding:2px 19px 2px 4px;
@@ -929,8 +947,17 @@ dialog::backdrop{background:rgba(74,67,71,.22)}
 
   <section class="layout">
     <div class="panel calendar-panel">
-      <h3 class="panel-title" id="viewHeading"></h3>
-      <p class="panel-sub" id="viewSubtitle"></p>
+      <div class="calendar-period-head">
+        <div class="calendar-period-copy">
+          <h3 class="panel-title" id="viewHeading" aria-live="polite" aria-atomic="true"></h3>
+          <p class="panel-sub" id="viewSubtitle"></p>
+        </div>
+        <nav class="calendar-period-nav" id="calendarPeriodNav" aria-label="Navigazione calendario">
+          <button class="month-arrow" type="button" id="periodPrev" aria-label="Giorno precedente" title="Giorno precedente">‹</button>
+          <button class="calendar-today" type="button" id="periodToday" aria-label="Torna a oggi">Oggi</button>
+          <button class="month-arrow" type="button" id="periodNext" aria-label="Giorno successivo" title="Giorno successivo">›</button>
+        </nav>
+      </div>
 
       <div class="view active" id="dayView">
         <div class="day-column" id="dayColumn"></div>
@@ -1247,6 +1274,7 @@ let monthlyAvailability={};
 
 let agendaChannel=null;
 
+// Il giorno iniziale è sempre oggi, anche se il salone è chiuso o in ferie.
 let selectedDate=new Date();
 selectedDate.setHours(0,0,0,0);
 let monthCursor=new Date(selectedDate.getFullYear(),selectedDate.getMonth(),1);
@@ -2011,8 +2039,39 @@ function activateView(id){
   renderAll();
 }
 
+// La data selezionata può essere qualunque giorno, senza saltare chiusure o ferie.
+function selectCalendarDate(date){
+  selectedDate=new Date(date);
+  selectedDate.setHours(0,0,0,0);
+  monthCursor=new Date(selectedDate.getFullYear(),selectedDate.getMonth(),1);
+  fullYear=selectedDate.getFullYear();
+}
+function moveCalendarPeriod(direction){
+  const view=currentViewId();
+  if(view!=="dayView" && view!=="weekView")return;
+  const next=new Date(selectedDate);
+  next.setDate(next.getDate()+direction*(view==="weekView"?7:1));
+  selectCalendarDate(next);
+  renderAll();
+}
+function renderCalendarPeriodNav(view){
+  const nav=document.getElementById("calendarPeriodNav");
+  nav.hidden=view!=="dayView" && view!=="weekView";
+  if(nav.hidden)return;
+  const period=view==="weekView"?"Settimana":"Giorno";
+  const prev=document.getElementById("periodPrev");
+  const next=document.getElementById("periodNext");
+  const previousLabel=period+" precedente";
+  const nextLabel=period+(view==="weekView"?" successiva":" successivo");
+  prev.setAttribute("aria-label",previousLabel);
+  prev.title=previousLabel;
+  next.setAttribute("aria-label",nextLabel);
+  next.title=nextLabel;
+}
+
 function renderAll(){
   const view=currentViewId();
+  renderCalendarPeriodNav(view);
 
   if(view==="dayView"){
     headingEl.textContent=longDate(selectedDate);
@@ -2022,7 +2081,7 @@ function renderAll(){
     const start=getWeekStart(selectedDate);
     const end=new Date(start); end.setDate(end.getDate()+6);
     headingEl.textContent=
-      `${start.getDate()} ${MONTH_NAMES[start.getMonth()].toLowerCase()} – ${end.getDate()} ${MONTH_NAMES[end.getMonth()].toLowerCase()} ${end.getFullYear()}`;
+      `${start.getDate()} ${MONTH_NAMES[start.getMonth()].toLowerCase()}${start.getFullYear()!==end.getFullYear()?" "+start.getFullYear():""} – ${end.getDate()} ${MONTH_NAMES[end.getMonth()].toLowerCase()} ${end.getFullYear()}`;
     subtitleEl.textContent="Vista settimana · clicca su un giorno per aprirlo.";
     renderWeek();
   }else if(view==="monthView"){
@@ -2428,6 +2487,13 @@ document.querySelectorAll("[data-view-target]").forEach(btn=>{
   btn.addEventListener("click",()=>activateView(btn.dataset.viewTarget));
 });
 
+document.getElementById("periodPrev").addEventListener("click",()=>moveCalendarPeriod(-1));
+document.getElementById("periodNext").addEventListener("click",()=>moveCalendarPeriod(1));
+document.getElementById("periodToday").addEventListener("click",()=>{
+  selectCalendarDate(new Date());
+  renderAll();
+});
+
 document.getElementById("monthPrev").addEventListener("click",()=>{
   monthCursor=new Date(monthCursor.getFullYear(),monthCursor.getMonth()-1,1);
   renderAll();
@@ -2448,16 +2514,14 @@ document.getElementById("yearNext").addEventListener("click",()=>{
 document.addEventListener("click",async event=>{
   const day=event.target.closest("[data-open-day]");
   if(day){
-    selectedDate=parseDateKey(day.dataset.openDay);
-    monthCursor=new Date(selectedDate.getFullYear(),selectedDate.getMonth(),1);
+    selectCalendarDate(parseDateKey(day.dataset.openDay));
     activateView("dayView");
     return;
   }
 
   const monthDay=event.target.closest("[data-month-day]");
   if(monthDay){
-    selectedDate=parseDateKey(monthDay.dataset.monthDay);
-    monthCursor=new Date(selectedDate.getFullYear(),selectedDate.getMonth(),1);
+    selectCalendarDate(parseDateKey(monthDay.dataset.monthDay));
     activateView("dayView");
     return;
   }
@@ -2700,8 +2764,7 @@ document.getElementById("appointmentForm").addEventListener("submit",async event
   });
 
   if(ok){
-    selectedDate=parseDateKey(date);
-    monthCursor=new Date(selectedDate.getFullYear(),selectedDate.getMonth(),1);
+    selectCalendarDate(parseDateKey(date));
     closeDialog("appointmentDialog");
     event.target.reset();
     renderAll();
@@ -2740,9 +2803,10 @@ document.getElementById("blockForm").addEventListener("submit",async event=>{
   });
 
   if(ok){
-    selectedDate=parseDateKey(date);
+    selectCalendarDate(parseDateKey(date));
     closeDialog("blockDialog");
     event.target.reset();
+    renderAll();
   }
 });
 
@@ -2799,8 +2863,7 @@ document.getElementById("absenceForm").addEventListener("submit",async event=>{
     return;
   }
 
-  selectedDate=startDate;
-  monthCursor=new Date(startDate.getFullYear(),startDate.getMonth(),1);
+  selectCalendarDate(startDate);
   closeDialog("absenceDialog");
   await loadAgenda();
   renderAll();
