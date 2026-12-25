@@ -2291,6 +2291,26 @@ async function deleteAgendaEvent(id){
   renderAll();
 }
 
+async function deleteAgendaAbsence(id){
+  if(!currentUser)return false;
+
+  const {data,error}=await sb
+    .from("beautyslot_agenda")
+    .delete()
+    .eq("id",id)
+    .eq("professionista_user_id",currentUser.id)
+    .eq("tipo","assenza")
+    .select("id")
+    .maybeSingle();
+
+  if(error || !data)return false;
+
+  events=events.filter(e=>String(e.id)!==String(id));
+  await loadAgenda();
+  renderAll();
+  return true;
+}
+
 /* navigazione */
 document.querySelectorAll("[data-view-target]").forEach(btn=>{
   btn.addEventListener("click",()=>activateView(btn.dataset.viewTarget));
@@ -2350,7 +2370,7 @@ document.addEventListener("click",async event=>{
   const del=event.target.closest("[data-delete-event]");
   if(del){
     const item=events.find(e=>String(e.id)===del.dataset.deleteEvent);
-    if(item?.type==="appuntamento"){
+    if(item?.type==="appuntamento" || item?.type==="assenza"){
       openAgendaRemoval(del.dataset.deleteEvent,false);
       return;
     }
@@ -2360,7 +2380,7 @@ document.addEventListener("click",async event=>{
   }
 });
 
-/* Conferma personalizzata per la disdetta o eliminazione di un appuntamento. */
+/* Conferma personalizzata per disdetta, appuntamenti manuali e ferie / assenze. */
 const agendaRemovalDialog=document.getElementById("agendaRemovalDialog");
 const agendaRemovalTitle=document.getElementById("agendaRemovalTitle");
 const agendaRemovalMessage=document.getElementById("agendaRemovalMessage");
@@ -2389,23 +2409,37 @@ function openAgendaRemoval(id,isClientBooking){
   if(agendaRemovalDialog.open || agendaRemovalBusy)return;
 
   const item=events.find(e=>String(e.id)===String(id));
-  if(!item || (isClientBooking ? item.type!=="prenotazione" : item.type!=="appuntamento"))return;
+  if(!item || (isClientBooking
+    ? item.type!=="prenotazione"
+    : !["appuntamento","assenza"].includes(item.type)))return;
 
-  pendingAgendaRemoval={id:String(id),isClientBooking};
+  const isAbsence=item.type==="assenza";
+  pendingAgendaRemoval={id:String(id),isClientBooking,isAbsence};
 
-  agendaRemovalTitle.textContent=isClientBooking
-    ? "Disdire l'appuntamento?"
-    : "Eliminare l'appuntamento?";
-  agendaRemovalMessage.textContent=isClientBooking
-    ? "Confermando la disdetta, l'appuntamento verrà rimosso dal calendario e dalle prenotazioni del cliente, che riceverà una comunicazione via email."
-    : "Confermando l'eliminazione, l'appuntamento inserito manualmente verrà rimosso dal tuo calendario. Non verrà inviata alcuna email automatica.";
+  agendaRemovalTitle.textContent=isAbsence
+    ? "Eliminare l'assenza?"
+    : isClientBooking
+      ? "Disdire l'appuntamento?"
+      : "Eliminare l'appuntamento?";
+  agendaRemovalMessage.textContent=isAbsence
+    ? "Confermando l'eliminazione, le ferie o l'assenza della giornata selezionata verranno rimosse dal calendario. La giornata tornerà disponibile per le prenotazioni secondo gli orari configurati e gli eventuali altri impegni."
+    : isClientBooking
+      ? "Confermando la disdetta, l'appuntamento verrà rimosso dal calendario e dalle prenotazioni del cliente, che riceverà una comunicazione via email."
+      : "Confermando l'eliminazione, l'appuntamento inserito manualmente verrà rimosso dal tuo calendario. Non verrà inviata alcuna email automatica.";
 
-  const details=[
-    item.date ? longDate(parseDateKey(item.date)) : "",
-    item.start ? item.start+(item.end ? " – "+item.end : "") : "",
-    item.client,
-    item.service
-  ].filter(Boolean);
+  const details=(isAbsence
+    ? [
+        item.date ? longDate(parseDateKey(item.date)) : "",
+        "Tutto il giorno",
+        item.reason || "Ferie / assenza"
+      ]
+    : [
+        item.date ? longDate(parseDateKey(item.date)) : "",
+        item.start ? item.start+(item.end ? " – "+item.end : "") : "",
+        item.client,
+        item.service
+      ]
+  ).filter(Boolean);
 
   // Mostra i dati della prenotazione esclusivamente come testo.
   agendaRemovalSummary.textContent=details.join("\n");
@@ -2443,16 +2477,21 @@ agendaRemovalConfirm.addEventListener("click",async()=>{
   agendaRemovalConfirm.textContent="Attendi…";
 
   let cancellationResult=null;
+  let absenceRemoved=false;
 
   try{
-    if(action.isClientBooking){
+    if(action.isAbsence){
+      absenceRemoved=await deleteAgendaAbsence(action.id);
+    }else if(action.isClientBooking){
       cancellationResult=await cancelClientBookingByProfessional(action.id);
     }else{
       await deleteAgendaEvent(action.id);
     }
   }catch(error){
     console.error("Operazione sul calendario:",error);
-    alert("Non è stato possibile completare l'operazione. Aggiorna il calendario e verifica lo stato dell'appuntamento.");
+    if(!action.isAbsence){
+      alert("Non è stato possibile completare l'operazione. Aggiorna il calendario e verifica lo stato dell'appuntamento.");
+    }
   }finally{
     pendingAgendaRemoval=null;
     agendaRemovalBusy=false;
@@ -2461,7 +2500,12 @@ agendaRemovalConfirm.addEventListener("click",async()=>{
     if(agendaRemovalDialog.open)agendaRemovalDialog.close();
   }
 
-  if(cancellationResult?.ok){
+  if(action.isAbsence){
+    showAgendaNotice(absenceRemoved
+      ? "Assenza eliminata correttamente."
+      : "Non è stato possibile confermare l'eliminazione dell'assenza. Aggiorna il calendario e riprova."
+    );
+  }else if(cancellationResult?.ok){
     showAgendaNotice(
       cancellationResult.email_sent===true
         ? "Appuntamento disdetto. Email inviata al cliente."
