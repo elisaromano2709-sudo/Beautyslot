@@ -1909,6 +1909,10 @@
     function isStartTimeOccupied(start, date=selectedDate){
       const busyIntervals = getBusyIntervalsForDate(date);
 
+      // L'intervallo occupato comprende l'inizio ma esclude la fine.
+      // Se un appuntamento termina alle 11:00, le 11:00 possono essere
+      // prenotate subito, purché il nuovo servizio termini entro la
+      // prossima prenotazione, un blocco o la chiusura del salone.
       return busyIntervals.some(interval =>
         start >= interval.start && start < interval.end
       );

@@ -1821,9 +1821,8 @@
           candidates.add(interval.start);
         }
 
-        // Mostra anche la FINE reale dell'appuntamento nella griglia.
-        // Verrà però marcata come OCCUPATA dalla regola isStartTimeOccupied().
-        // Esempio: 15:00-17:30 => anche 17:30 viene barrato/scurito.
+        // La fine reale dell'appuntamento è un nuovo possibile orario di inizio.
+        // Esempio: 15:00-17:30 => le 17:30 sono libere se il servizio ci sta.
         if(minuteIsInsideOpeningHours(interval.end,date)){
           candidates.add(interval.end);
         }
@@ -1863,19 +1862,12 @@
     function isStartTimeOccupied(start, date=selectedDate){
       const busyIntervals = getBusyIntervalsForDate(date);
 
-      /*
-        Per Beautyslot consideriamo occupato anche l'orario esatto di fine
-        dell'appuntamento.
-
-        Esempio:
-        15:00 + 150 min = 17:30
-        => 15:00, 15:30, 16:00, 16:30, 17:00 e 17:30 risultano occupati.
-
-        In questo modo il pulsante corrispondente all'ora di fine non resta
-        visivamente libero dopo la conferma.
-      */
+      // L'intervallo occupato comprende l'inizio ma esclude la fine.
+      // Se un appuntamento termina alle 11:00, le 11:00 possono essere
+      // prenotate subito, purché il nuovo servizio termini entro la
+      // prossima prenotazione, un blocco o la chiusura del salone.
       return busyIntervals.some(interval =>
-        start >= interval.start && start <= interval.end
+        start >= interval.start && start < interval.end
       );
     }
 
