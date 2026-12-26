@@ -200,6 +200,19 @@
     .continue-button:hover{
       background:#895b62;
     }
+    .continue-button{cursor:pointer;font-family:inherit}
+    .continue-button:disabled{opacity:.55;cursor:wait}
+    .continue-button.secondary{
+      background:rgba(255,255,255,.55);
+      color:#81525a;
+    }
+    .continue-button.secondary:hover{background:#fff}
+    .continue-feedback{
+      font-size:12px;
+      color:var(--text);
+      line-height:1.55;
+      margin:12px auto 0;
+    }
 
     .continue-button:focus-visible{
       outline:2px solid var(--rose-dark);
@@ -284,12 +297,14 @@
         <strong id="noticeTitle">Puoi restare su questa pagina.</strong><br>
         <span id="noticeText">Dopo aver confermato l'indirizzo email, anche da un altro dispositivo,
         entrerai automaticamente nel percorso Beautyslot previsto per il tuo profilo.</span>
+        <button class="continue-button secondary" type="button" id="confirmOriginalButton" hidden>Conferma e torna al dispositivo iniziale</button>
       </div>
 
       <div class="notice continue-notice" id="continueHereNotice" hidden>
         <strong>Preferisci continuare da qui?</strong><br>
-        Accedi con l'email e la password che hai appena scelto per proseguire su questo dispositivo.
-        <a class="continue-button" href="login.html" id="continueHereLink">Continua su questo dispositivo</a>
+        <span id="continueHereText">Conferma l'email e prosegui direttamente da questo dispositivo.</span>
+        <button class="continue-button" type="button" id="continueHereLink">Continua su questo dispositivo</button>
+        <p class="continue-feedback" id="continueFeedback" role="status" hidden></p>
       </div>
 
       <p class="small" id="statusSmall">
@@ -341,6 +356,10 @@
       const fragments = new URLSearchParams(location.hash.slice(1));
       const attemptId = params.get("tentativo");
       const code = params.get("code");
+      // Il link nuovo trasporta la prova email monouso nel frammento, non nell'URL inviato al server.
+      const emailProof = fragments.get("token_hash") || params.get("token_hash");
+      const chooseDevice = (fragments.get("type") || params.get("type")) === "email" &&
+        (fragments.get("mode") || params.get("mode")) === "choose";
       const validId = value => typeof value === "string" &&
         /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
       const validCode = value => typeof value === "string" &&
@@ -359,7 +378,12 @@
         el("statusSmall").textContent = options.small || "";
         el("statusSmall").hidden = !options.small;
         el("loginLink").hidden = !options.login;
-        el("continueHereNotice").hidden = !(options.confirmed && options.continueHere);
+        el("continueHereNotice").hidden = !options.continueHere;
+        el("confirmOriginalButton").hidden = !options.chooseOriginal;
+        el("continueHereLink").hidden = !options.continueHere;
+        el("continueHereLink").disabled = false;
+        el("confirmOriginalButton").disabled = false;
+        el("continueFeedback").hidden = true;
         el("confirmationCard").classList.toggle("confirmed", !!options.confirmed);
         if(options.confirmed){
           el("statusIcon").innerHTML = '<path d="m5 12 4 4 10-10"></path>';
@@ -410,6 +434,150 @@
       const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
         auth: { flowType: "pkce", detectSessionInUrl: false }
       });
+
+      const verifiedForAttempt = user => Boolean(
+        user && user.email_confirmed_at && validId(attemptId) &&
+        user.user_metadata?.beautyslot_signup_attempt === attemptId &&
+        (!pending || user.id === pending.userId)
+      );
+
+      async function verifiedLocalUser(){
+        try{
+          const check = await client.auth.getUser();
+          if(!check.error && verifiedForAttempt(check.data?.user)) return check.data.user;
+        }catch(_){}
+        return null;
+      }
+
+      async function finishOnThisDevice(user){
+        if(!verifiedForAttempt(user)) throw new Error("account non corrispondente");
+        const meta = user.user_metadata || {};
+        const tipo = meta.tipo_utente;
+        if(tipo !== "cliente" && tipo !== "professionista") throw new Error("profilo non riconosciuto");
+
+        let next;
+        if(tipo === "professionista"){
+          // Il piano e l'attivazione, se il profilo esiste, si leggono dal database.
+          const {data:profile,error} = await client.from("beautyslot_professionisti")
+            .select("user_id,piano,calendario_attivo").eq("user_id",user.id).maybeSingle();
+          if(error) throw error;
+          const plan = String(profile?.piano || meta.piano_scelto || meta.piano_base || "").toLowerCase();
+          if(profile){
+            const dashboards = {
+              free:"dashboard-professionista-free.html",
+              start:profile.calendario_attivo === true
+                ? "calendario-professionista-start.html"
+                : "dashboard-professionista-start.html",
+              pro:"dashboard-professionista-pro.html",
+              "trial-pro":"dashboard-professionista-pro.html",
+              business:"dashboard-professionista-business.html",
+              enterprise:"dashboard-professionista-enterprise.html"
+            };
+            next = Object.prototype.hasOwnProperty.call(dashboards,plan) ? dashboards[plan] : "piani-abbonamenti.html";
+          }else{
+            // Se il salone non è ancora configurato non si può aprire il calendario.
+            const onboarding = {
+              free:"registrazione-azienda-free.html",
+              start:"registrazione-azienda-start.html",
+              pro:"registrazione-azienda-pro.html",
+              "trial-pro":"registrazione-azienda-pro.html",
+              business:"registrazione-azienda-business.html",
+              enterprise:"registrazione-azienda-enterprise.html"
+            };
+            next = Object.prototype.hasOwnProperty.call(onboarding,plan) ? onboarding[plan] : "piani-abbonamenti.html";
+          }
+        }else{
+          // La prenotazione pendente è già legata al profilo Supabase dalla registrazione.
+          const booking = meta.prenotazione_pendente;
+          const hasBooking = booking && typeof booking === "object" &&
+            (booking.salonId || booking.professionalUserId) && booking.dateKey && booking.time;
+          next = hasBooking ? "completa-prenotazione-cliente.html" : "scelta-trattamenti.html";
+        }
+
+        localStorage.setItem("beautyslot_user_id",user.id);
+        localStorage.setItem("beautyslot_email",user.email || "");
+        localStorage.setItem("beautyslot_nome",String(meta.nome || ""));
+        localStorage.setItem("beautyslot_cognome",String(meta.cognome || ""));
+        localStorage.setItem("beautyslot_full_name",String(meta.full_name || ((meta.nome || "")+" "+(meta.cognome || "")).trim()));
+        sessionStorage.setItem("beautyslot_tipo_utente",tipo);
+        sessionStorage.removeItem(KEY);
+        showStatus({
+          kicker:"Verifica completata", title:"Email confermata",
+          intro:"Il tuo account è pronto.", noticeTitle:"Accesso completato.",
+          noticeText:"Stiamo aprendo Beautyslot.", confirmed:true
+        });
+        location.replace(next);
+      }
+
+      function showContinueFeedback(message){
+        const feedback=el("continueFeedback");
+        feedback.textContent=message;
+        feedback.hidden=false;
+      }
+
+      if(chooseDevice && validId(attemptId) && validCode(emailProof) && !code){
+        // La prova non viene consumata finché l'utente non sceglie esplicitamente.
+        // Così anche le scansioni automatiche delle email non eseguono il login.
+        showStatus({
+          kicker:"Verifica email",
+          title:"Conferma il tuo account",
+          intro:"Scegli da quale dispositivo vuoi proseguire con Beautyslot.",
+          noticeTitle:"Hai iniziato la registrazione su un altro dispositivo?",
+          noticeText:"Seleziona questa opzione per confermare l'email e riprendere dalla schermata iniziale.",
+          chooseOriginal:true, continueHere:true
+        });
+        el("continueHereText").textContent="Conferma l'email e prosegui direttamente da questo dispositivo, senza reinserire la password.";
+        let busy=false;
+        const here=el("continueHereLink"), original=el("confirmOriginalButton");
+        original.addEventListener("click",()=>{
+          if(busy)return;
+          busy=true;
+          original.disabled=true;here.disabled=true;
+          // Flusso originale PKCE: lo stesso endpoint Auth e lo stesso tentativo,
+          // nessun token di sessione viene passato all'altro dispositivo.
+          const redirect = new URL("/attesa-conferma.html","https://beauty-slot.it");
+          redirect.searchParams.set("tentativo",attemptId);
+          const verify = new URL("/auth/v1/verify",SUPABASE_URL);
+          verify.searchParams.set("token",emailProof);
+          verify.searchParams.set("type","signup");
+          verify.searchParams.set("redirect_to",redirect.toString());
+          location.replace(verify.toString());
+        });
+        here.addEventListener("click",async()=>{
+          if(busy)return;
+          busy=true;
+          here.disabled=true;original.disabled=true;
+          here.textContent="Attendi…";
+          el("continueFeedback").hidden=true;
+          let consumed=false;
+          try{
+            let user = await verifiedLocalUser();
+            if(!user){
+              const {data,error} = await client.auth.verifyOtp({token_hash:emailProof,type:"email"});
+              if(error || !data?.session) throw new Error("verifica non riuscita");
+              consumed=true;
+              if(!verifiedForAttempt(data.user)){
+                await client.auth.signOut({scope:"local"});
+                throw new Error("account non corrispondente");
+              }
+              user = await verifiedLocalUser();
+              if(!user) throw new Error("sessione non verificata");
+            }else{
+              consumed=true;
+            }
+            await finishOnThisDevice(user);
+          }catch(_){
+            showContinueFeedback(consumed
+              ? "Email verificata. Non siamo riusciti ad aprire Beautyslot. Riprova a continuare."
+              : "Non è stato possibile verificare il link. Riprova oppure riapri l'ultima email di conferma ricevuta.");
+            here.disabled=false;
+            original.disabled=consumed;
+            here.textContent="Continua su questo dispositivo";
+            busy=false;
+          }
+        });
+        return;
+      }
 
       async function finishOnOriginal(user){
         if(!pending || !user || user.id !== pending.userId || !user.email_confirmed_at){
@@ -495,6 +663,21 @@
                 confirmed: true,
                 continueHere: true
               });
+              el("continueHereText").textContent="Se la sessione è già disponibile in questo browser, puoi proseguire anche da qui.";
+              const here=el("continueHereLink");
+              here.addEventListener("click",async()=>{
+                here.disabled=true;
+                try{
+                  // Un codice PKCE già inoltrato non può autenticare un browser diverso.
+                  // Non si entra mai in un account soltanto perché l'email è confermata.
+                  const user=await verifiedLocalUser();
+                  if(user){await finishOnThisDevice(user);return;}
+                  showContinueFeedback("La conferma è stata inviata al dispositivo iniziale. Questo link è già stato utilizzato; per proseguire qui con un vecchio link, accedi al tuo account.");
+                  el("loginLink").hidden=false;
+                }catch(_){
+                  showContinueFeedback("Non è stato possibile aprire Beautyslot. Riprova.");
+                }finally{here.disabled=false;}
+              });
               return;
             }
           }catch(_){}
@@ -550,6 +733,16 @@
       let errors = 0;
       while(Date.now() < pending.expiresAt){
         try{
+          const current = await client.auth.getSession();
+          if(current.data?.session?.user?.id === pending.userId){
+            const check = await client.auth.getUser();
+            if(!check.error && check.data?.user?.id === pending.userId && check.data.user.email_confirmed_at){
+              await finishOnOriginal(check.data.user);
+              return;
+            }
+          }
+        }catch(_){}
+        try{
           const result = await client.rpc("beautyslot_read_confirmation", {
             p_id:pending.id,p_secret:pending.secret
           });
@@ -580,6 +773,7 @@
       document.getElementById("noticeTitle").textContent = "Verifica l'email ricevuta.";
       document.getElementById("noticeText").textContent = "Se hai già confermato l'indirizzo, accedi con le tue credenziali.";
       document.getElementById("continueHereNotice").hidden = true;
+      document.getElementById("confirmOriginalButton").hidden = true;
       document.getElementById("loginLink").hidden = false;
     });
   </script>
