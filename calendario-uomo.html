@@ -633,6 +633,7 @@
     let remoteAgendaLastDate = "";
     let monthNavigationBusy = false;
     let remoteAvailability = {};
+    let remoteSalonHours = {};
     let remoteMonthlyAvailability = {};
 
     const todayBase = new Date();
@@ -854,7 +855,8 @@
       const [
         { data:busyRows, error:busyError },
         { data:availabilityRows, error:availabilityError },
-        { data:monthlyRows, error:monthlyError }
+        { data:monthlyRows, error:monthlyError },
+        { data:hoursProfile, error:hoursError }
       ] = await Promise.all([
         authClient.rpc(
           "beautyslot_slot_occupati",
@@ -871,7 +873,13 @@
         authClient
           .from("beautyslot_disponibilita_mensile")
           .select("anno,mese,giorno_settimana,attivo,ora_inizio,ora_fine")
-          .eq("professionista_user_id",professionalUserId)
+          .eq("professionista_user_id",professionalUserId),
+        authClient
+          .from("beautyslot_professionisti")
+          .select("orari")
+          .eq("user_id",professionalUserId)
+          .eq("pubblicato",true)
+          .maybeSingle()
       ]);
 
       if(busyError || !Array.isArray(busyRows)){
@@ -921,8 +929,14 @@
           };
         });
       }
-      remoteOpeningHoursReady=!availabilityError && !monthlyError;
-      return remoteAgendaReady;
+      // Orari ordinari salvati nella scheda del professionista.
+      remoteSalonHours=hoursProfile?.orari && typeof hoursProfile.orari==="object" &&
+        !Array.isArray(hoursProfile.orari) ? hoursProfile.orari : {};
+      if(hoursError || !hoursProfile){
+        console.warn("Orari del salone non caricati:",hoursError?.message || "Profilo non disponibile");
+      }
+      remoteOpeningHoursReady=!availabilityError && !monthlyError && !hoursError && Boolean(hoursProfile);
+      return remoteAgendaReady && remoteOpeningHoursReady;
     }
 
     async function saveBookingToSupabase(user, bookingName, bookedTime, bookedEnd){
@@ -1505,7 +1519,7 @@
     function agendaDateKnown(date){
       if(!date)return false;
       return !professionalUserId ||
-        (remoteAgendaReady && dateKey(date)<=remoteAgendaLastDate);
+        (remoteAgendaReady && remoteOpeningHoursReady && dateKey(date)<=remoteAgendaLastDate);
     }
 
     // Selezione automatica della prima giornata realmente prenotabile.
@@ -1531,7 +1545,7 @@
       let nextDate=null;
       if(Number.isFinite(duration) && duration>0){
         for(let date=new Date(start);date<=last && agendaDateKnown(date);date=addDays(date,1)){
-          if(date.getDay()===0 || isHolidayDate(date))continue;
+          if(isHolidayDate(date) || !getOpeningIntervalsForDate(date).length)continue;
           if(getCandidateTimesForDate(date).some(time=>getSlotStatus(time,date,duration).status==="available")){
             nextDate=new Date(date);
             break;
@@ -1556,7 +1570,8 @@
     }
 
     function clearHolidaySelection(){
-      if(!selectedDate || !agendaDateKnown(selectedDate) || !isHolidayDate(selectedDate))return;
+      if(!selectedDate || !agendaDateKnown(selectedDate) ||
+        (!isHolidayDate(selectedDate) && getOpeningIntervalsForDate(selectedDate).length))return;
       const closureLabel=dayClosureLabel(selectedDate);
       selectedDate=null;
       dateChosenManually=false;
@@ -1603,10 +1618,10 @@
 
         const d = new Date(shownYear, shownMonth, dayNumber);
         const past = d < today;
-        const sunday = d.getDay() === 0;
+        const closed = !getOpeningIntervalsForDate(d).length;
         const closureLabel = dayClosureLabel(d);
         const holiday = Boolean(closureLabel);
-        const selectable = !past && !sunday && !holiday &&
+        const selectable = !past && !closed && !holiday &&
           !monthNavigationBusy && agendaDateKnown(d);
 
         if(d.toDateString() === today.toDateString()){
@@ -1632,7 +1647,7 @@
         if(selectable){
           btn.addEventListener("click", () => {
             // Evita selezioni obsolete durante l'aggiornamento dell'agenda.
-            if(monthNavigationBusy || !agendaDateKnown(d) || isHolidayDate(d))return;
+            if(monthNavigationBusy || !agendaDateKnown(d) || isHolidayDate(d) || !getOpeningIntervalsForDate(d).length)return;
             dateChosenManually=true;
             selectedDate = new Date(d);
             selectedTime = null;
@@ -1665,8 +1680,8 @@
       Se dopo le 11:30 non esistono 60 minuti consecutivi realmente liberi,
       le 11:30 vengono automaticamente bloccate.
 
-      Quando i calendari saranno collegati a Supabase, basterà sostituire
-      getBusyIntervalsForDate() e getOpeningIntervalsForDate() con i dati reali.
+      Le fasce di apertura effettive provengono dal profilo e dalle disponibilità
+      straordinarie del professionista, non da orari preimpostati.
     */
 
     function timeToMinutes(time){
@@ -1680,54 +1695,61 @@
       return String(hours).padStart(2, "0") + ":" + String(minutes).padStart(2, "0");
     }
 
+    function realOpeningMinute(value){
+      const match=/^(\d{1,2}):(\d{2})(?::\d{2})?$/.exec(String(value ?? ""));
+      if(!match)return null;
+      const hour=Number(match[1]);
+      const minute=Number(match[2]);
+      if(hour>24 || minute>=60 || (hour===24 && minute!==0))return null;
+      return hour*60+minute;
+    }
+
+    function normalizedOpeningIntervals(ranges){
+      const valid=ranges.filter(range=>Array.isArray(range) && range.length>=2)
+        .map(range=>({start:realOpeningMinute(range[0]),end:realOpeningMinute(range[1])}))
+        .filter(range=>range.start!==null && range.end!==null && range.end>range.start)
+        .sort((a,b)=>a.start-b.start);
+      const intervals=[];
+      for(const range of valid){
+        const previous=intervals[intervals.length-1];
+        if(previous && range.start<=previous.end){
+          previous.end=Math.max(previous.end,range.end);
+        }else{
+          intervals.push(range);
+        }
+      }
+      return intervals;
+    }
+
     function getOpeningIntervalsForDate(date=selectedDate){
-      if(!date) return [];
+      if(!date || !professionalUserId || !remoteOpeningHoursReady)return [];
 
-      const day = date.getDay();
+      const day=date.getDay();
+      const monthlyKey=
+        `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,"0")}-${day}`;
+      const monthly=remoteMonthlyAvailability[monthlyKey];
 
-      if(professionalUserId){
-        const monthlyKey=
-          `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,"0")}-${day}`;
+      // Una disponibilità straordinaria del mese prevale sull'orario ordinario.
+      if(monthly){
+        return monthly.enabled
+          ? normalizedOpeningIntervals([[monthly.start,monthly.end]]) : [];
+      }
 
-        const monthly=
-          remoteMonthlyAvailability[monthlyKey];
-
-        const remote=
-          monthly ||
-          remoteAvailability[String(day)];
-
-        if(remote){
-          if(!remote.enabled){
-            return [];
-          }
-
-          return [{
-            start:timeToMinutes(remote.start),
-            end:timeToMinutes(remote.end)
-          }];
+      const weekdayKeys=["domenica","lunedi","martedi","mercoledi","giovedi","venerdi","sabato"];
+      const configured=remoteSalonHours[weekdayKeys[day]];
+      if(configured && typeof configured==="object"){
+        if(configured.open===false)return [];
+        if(configured.open===true){
+          return normalizedOpeningIntervals(configured.continuato===true
+            ? [configured.mattina] : [configured.mattina,configured.pomeriggio]);
         }
       }
 
-      // Domenica chiuso nel calendario demo.
-      if(day === 0) return [];
-
-      /*
-        Orari demo del salone.
-        La fascia mattutina termina alle 12:00: un trattamento deve essere
-        COMPLETAMENTE concluso entro l'orario di chiusura.
-        In seguito questi orari arriveranno dal profilo reale del salone su Supabase.
-      */
-      if(day === 6){
-        return [
-          {start: timeToMinutes("09:00"), end: timeToMinutes("12:00")},
-          {start: timeToMinutes("15:00"), end: timeToMinutes("17:00")}
-        ];
-      }
-
-      return [
-        {start: timeToMinutes("09:00"), end: timeToMinutes("12:00")},
-        {start: timeToMinutes("15:00"), end: timeToMinutes("18:30")}
-      ];
+      // Compatibilità con profili meno recenti che hanno solo l'orario settimanale.
+      // Se non ci sono orari reali, non vengono proposte fasce dimostrative.
+      const legacy=remoteAvailability[String(day)];
+      return legacy?.enabled
+        ? normalizedOpeningIntervals([[legacy.start,legacy.end]]) : [];
     }
 
     /*
@@ -1978,6 +2000,10 @@
       }
 
       const times = getCandidateTimesForDate();
+      if(!times.length){
+        timesBox.innerHTML = '<div class="empty" style="grid-column:1/-1">Il salone non è disponibile nella giornata selezionata.</div>';
+        return;
+      }
 
       times.forEach(time => {
         const btn = document.createElement("button");
@@ -2038,6 +2064,7 @@
         agendaDateKnown(selectedDate) &&
         !isHolidayDate(selectedDate) &&
         selectedTime &&
+        getSlotStatus(selectedTime).status === "available" &&
         bookingName
       );
     }
@@ -2178,6 +2205,15 @@
       if(isHolidayDate(selectedDate)){
         clearHolidaySelection();
         renderMonth();
+        return;
+      }
+      const refreshedSlot=getSlotStatus(selectedTime);
+      if(refreshedSlot.status!=="available"){
+        selectedTime=null;
+        document.getElementById("sumTime").textContent="Seleziona un orario";
+        showSlotWarning(refreshedSlot.reason);
+        renderTimes();
+        updateBookButton();
         return;
       }
 
