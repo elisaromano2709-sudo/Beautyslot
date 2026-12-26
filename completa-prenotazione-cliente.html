@@ -572,6 +572,19 @@
             .insert(payload);
 
         if(error){
+          const reason=String(error.message||"");
+          const combinationMessage=reason.includes("BS_SERVIZI_INCOMPATIBILI")
+            ? "Il salone prevede che alcuni dei servizi scelti siano eseguiti in appuntamenti separati. Torna al calendario per modificare la selezione."
+            : reason.includes("BS_COLORE_NON_COMPATIBILE")
+              ? "Per tutelare la salute dei capelli, il salone non consente di abbinare il colore al trattamento scelto."
+              : reason.includes("BS_SERVIZI_AGGIORNATI")
+                ? "I servizi del salone sono stati aggiornati. Torna al calendario e seleziona nuovamente i trattamenti."
+                : "";
+          if(combinationMessage){
+            const conflict=new Error(combinationMessage);
+            conflict.calendarUrl="./calendario-"+gender+".html?id="+encodeURIComponent("free-"+professionalId);
+            throw conflict;
+          }
           const occupied=
             String(
               error.message ||
@@ -637,8 +650,8 @@
           localPending?.gender
         );
 
-      continueButton.href=
-        categoryUrl(gender);
+      continueButton.href=error?.calendarUrl || categoryUrl(gender);
+      if(error?.calendarUrl)continueButton.textContent="Torna al calendario";
 
       continueButton.classList.add(
         "show"

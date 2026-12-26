@@ -1016,6 +1016,21 @@ textarea{min-height:115px;padding-top:13px;resize:vertical;line-height:1.55}
   box-shadow:0 0 0 4px rgba(233,221,226,.45);
 }
 
+/* Compatibilità tra servizi del listino */
+.service-pairs{margin-top:22px;padding:20px;border:1px solid var(--line);border-radius:20px;background:linear-gradient(135deg,#fffafb,#fafcfe);}
+.service-pairs h3{margin:0 0 8px;font-family:Georgia,serif;font-size:23px;font-weight:400;color:var(--rose-dark);}
+.service-pairs p{margin:0 0 15px;font-size:12px;line-height:1.55;color:var(--muted);}
+.pair-form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:12px;align-items:end;}
+.pair-field{display:flex;flex-direction:column;gap:7px;min-width:0;}
+.pair-field label{font-size:10px;font-weight:700;color:var(--muted);}
+.pair-field select{width:100%;min-width:0;min-height:44px;padding:9px 10px;border:1px solid var(--line);border-radius:12px;background:white;color:inherit;font:inherit;}
+.pair-add,.pair-remove{min-height:40px;padding:9px 14px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--rose-dark);font:inherit;font-size:11px;font-weight:700;cursor:pointer;}
+.pair-add:disabled{opacity:.45;cursor:not-allowed;}
+.pair-list{display:grid;gap:8px;margin-top:12px;}
+.pair-item{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:12px;border:1px solid var(--line);background:#fff;padding:10px 12px;border-radius:12px;}
+.pair-item span{overflow-wrap:anywhere;min-width:0;}
+.pair-remove{min-height:34px;flex-shrink:0;}
+@media(max-width:700px){.pair-form{grid-template-columns:1fr;}.service-pairs{padding:15px;}}
 .custom-section-area{
   margin-top:18px;
   padding-top:18px;
@@ -1268,7 +1283,8 @@ textarea{min-height:115px;padding-top:13px;resize:vertical;line-height:1.55}
         Per ogni voce inserisci <strong>nome, durata e prezzo</strong>.
         Nella sezione <strong>Trattamenti</strong> puoi decidere singolarmente se quel trattamento
         può essere prenotato insieme a un servizio della sezione <strong>Colore</strong>.
-        Per sicurezza la compatibilità è disattivata finché non la autorizzi.
+        Per sicurezza la compatibilità con il colore è disattivata finché non la autorizzi.
+        Più sotto puoi anche indicare singole coppie di servizi da prenotare separatamente.
       </div>
 
       
@@ -1302,6 +1318,17 @@ textarea{min-height:115px;padding-top:13px;resize:vertical;line-height:1.55}
         </div>
       </div>
 
+      <div class="service-pairs" id="servicePairs">
+        <h3>Servizi da prenotare separatamente</h3>
+        <p>Indica le coppie di servizi che non possono essere eseguiti nello stesso appuntamento. Tutte le altre combinazioni mantengono le regole già previste.</p>
+        <div class="pair-form">
+          <div class="pair-field"><label for="pairFirst">Primo servizio</label><select id="pairFirst"></select></div>
+          <div class="pair-field"><label for="pairSecond">Secondo servizio</label><select id="pairSecond"></select></div>
+          <button type="button" class="pair-add" id="pairAdd" disabled>+ Aggiungi incompatibilità</button>
+        </div>
+        <div class="pair-list" id="pairList"></div>
+        <p id="pairStatus" role="status" aria-live="polite"></p>
+      </div>
     </section>
 
     <section class="section">
@@ -2492,6 +2519,7 @@ const START_GROUPS = [
 
 
 const removedStartGroups = new Map();
+let blockedServicePairs=[];
 
 function escStart(value){
   return String(value ?? "")
@@ -2505,7 +2533,7 @@ function startRowTemplate(groupId,row={}){
   const withCompat = groupId === "trattamenti";
   const checked = row.colorCompatible === true ? "checked" : "";
   return `
-    <div class="service-row ${withCompat ? "with-compat" : ""}" data-service-row>
+    <div class="service-row ${withCompat ? "with-compat" : ""}" data-service-row data-rule-key="${escStart(row.ruleKey||crypto.randomUUID())}">
       <div class="service-field">
         <label>Nome</label>
         <input class="start-name" type="text" value="${escStart(row.name||"")}" placeholder="Nome servizio" required>
@@ -2568,6 +2596,7 @@ function renderStartGroup(group){
     });
     el.remove();
     renderRemovedStartGroups();
+    refreshPairEditor();
   });
 
   el.querySelector(".add-service").addEventListener("click",()=>{
@@ -2578,6 +2607,7 @@ function renderStartGroup(group){
         price:"",
         colorCompatible:false
       }));
+    refreshPairEditor();
   });
 
   el.addEventListener("click",event=>{
@@ -2589,9 +2619,11 @@ function renderStartGroup(group){
       rows[0].querySelector(".start-price").value="";
       const compat=rows[0].querySelector(".start-color-compatible");
       if(compat)compat.checked=false;
+      refreshPairEditor();
       return;
     }
     remove.closest("[data-service-row]").remove();
+    refreshPairEditor();
   });
 
   return el;
@@ -2599,6 +2631,7 @@ function renderStartGroup(group){
 
 function getRowsFromGroup(groupEl){
   return [...groupEl.querySelectorAll("[data-service-row]")].map(row=>({
+    ruleKey:row.dataset.ruleKey,
     name:row.querySelector(".start-name")?.value.trim()||"",
     duration:Number(row.querySelector(".start-duration")?.value||0),
     price:row.querySelector(".start-price")?.value||"",
@@ -2621,6 +2654,7 @@ function renderRemovedStartGroups(){
       document.getElementById("startServices").appendChild(renderStartGroup(group));
       removedStartGroups.delete(group.id);
       renderRemovedStartGroups();
+      refreshPairEditor();
     });
     box.appendChild(button);
   });
@@ -2632,7 +2666,7 @@ function getStartServices(){
     group:group.dataset.groupId,
     title:group.querySelector(".service-group-title")?.textContent.trim()||"",
     custom:group.classList.contains("custom-group"),
-    services:getRowsFromGroup(group).filter(row=>row.name)
+    services:getRowsFromGroup(group).filter(row=>row.name).map(({ruleKey,...row})=>row)
   }));
 }
 
@@ -2647,8 +2681,8 @@ function getColorCompatibility(){
 
 async function saveStartServicesToSupabase(){
   const {data,error}=await sb.rpc(
-    "beautyslot_salva_servizi_professionista",
-    {p_groups:getStartServices()}
+    "beautyslot_salva_servizi_con_incompatibilita",
+    {p_groups:getStartServices(),p_incompatibilita:serializeBlockedPairs()}
   );
 
   if(error){
@@ -2751,6 +2785,88 @@ async function loadSavedStartServices(){
 const startServicesBox=document.getElementById("startServices");
 START_GROUPS.forEach(group=>startServicesBox.appendChild(renderStartGroup(group)));
 
+function ruleOptions(){
+  const entries=[];
+  for(const group of startServicesBox.querySelectorAll(".service-group-editor")){
+    const title=group.querySelector(".service-group-title")?.textContent.trim()||"";
+    for(const row of group.querySelectorAll("[data-service-row]")){
+      const name=row.querySelector(".start-name").value.trim();
+      if(name)entries.push({key:row.dataset.ruleKey,group:group.dataset.groupId,name,label:title+" · "+name});
+    }
+  }
+  return entries;
+}
+
+function activeRulePairs(options=ruleOptions()){
+  const byKey=new Map(options.map(option=>[option.key,option]));
+  return blockedServicePairs.map(pair=>({pair,a:byKey.get(pair[0]),b:byKey.get(pair[1])})).filter(item=>item.a && item.b);
+}
+
+function refreshPairEditor(){
+  const options=ruleOptions(), first=document.getElementById("pairFirst"), second=document.getElementById("pairSecond");
+  for(const select of [first,second]){
+    const previous=select.value;
+    select.replaceChildren(new Option("Seleziona un servizio",""));
+    for(const option of options)select.append(new Option(option.label,option.key));
+    if(options.some(option=>option.key===previous))select.value=previous;
+  }
+  const list=document.getElementById("pairList");
+  list.replaceChildren();
+  for(const {pair,a,b} of activeRulePairs(options)){
+    const row=document.createElement("div");row.className="pair-item";
+    const text=document.createElement("span");text.textContent=a.label+" + "+b.label;
+    const remove=document.createElement("button");remove.type="button";remove.className="pair-remove";remove.textContent="Rimuovi";
+    remove.addEventListener("click",()=>{blockedServicePairs=blockedServicePairs.filter(item=>item!==pair);refreshPairEditor();});
+    row.append(text,remove);list.append(row);
+  }
+  document.getElementById("pairStatus").textContent=options.length<2
+    ?"Inserisci almeno due servizi per impostare una incompatibilità."
+    : activeRulePairs(options).length===0 ? "Nessuna coppia incompatibile impostata." : "";
+  updatePairAdd();
+}
+
+function updatePairAdd(){
+  const a=document.getElementById("pairFirst").value,b=document.getElementById("pairSecond").value;
+  document.getElementById("pairAdd").disabled=!a||!b||a===b||blockedServicePairs.some(pair=>pair.includes(a)&&pair.includes(b));
+}
+
+function serializeBlockedPairs(){
+  const options=ruleOptions();
+  return activeRulePairs(options).map(({a,b})=>{
+    for(const ref of [a,b]){
+      if(options.filter(option=>option.group===ref.group&&option.name===ref.name).length!==1){
+        throw new Error("Per impostare una incompatibilità, assegna nomi distinti ai servizi della stessa sezione.");
+      }
+    }
+    return {a:{group:a.group,name:a.name},b:{group:b.group,name:b.name}};
+  });
+}
+
+function loadBlockedPairs(saved){
+  const options=ruleOptions();
+  blockedServicePairs=[];
+  if(Array.isArray(saved)){
+    for(const item of saved){
+      const a=options.find(option=>option.group===item?.a?.group&&option.name===item?.a?.name);
+      const b=options.find(option=>option.group===item?.b?.group&&option.name===item?.b?.name);
+      if(a&&b&&a.key!==b.key&&!blockedServicePairs.some(pair=>pair.includes(a.key)&&pair.includes(b.key)))blockedServicePairs.push([a.key,b.key]);
+    }
+  }
+  refreshPairEditor();
+}
+
+document.getElementById("pairFirst").addEventListener("change",updatePairAdd);
+document.getElementById("pairSecond").addEventListener("change",updatePairAdd);
+document.getElementById("pairAdd").addEventListener("click",()=>{
+  if(document.getElementById("pairAdd").disabled)return;
+  blockedServicePairs.push([document.getElementById("pairFirst").value,document.getElementById("pairSecond").value]);
+  document.getElementById("pairFirst").value="";
+  document.getElementById("pairSecond").value="";
+  refreshPairEditor();
+});
+startServicesBox.addEventListener("input",event=>{if(event.target.matches(".start-name"))refreshPairEditor();});
+refreshPairEditor();
+
 let customGroupCounter=0;
 
 const addCustomSectionButton=
@@ -2806,6 +2922,7 @@ function createCustomSection(){
   };
 
   startServicesBox.appendChild(renderStartGroup(group));
+  refreshPairEditor();
   closeCustomSectionForm();
 
   startServicesBox.lastElementChild?.scrollIntoView({
@@ -2857,6 +2974,8 @@ form.onsubmit=async e=>{
   }
   publishButton.disabled=true;publishButton.textContent="Salvataggio…";
   try{
+    // Valida le regole prima di avviare qualsiasi salvataggio.
+    serializeBlockedPairs();
     await ensureBusinessPosition();
 
     const media=await mediaUrls();
@@ -2962,6 +3081,7 @@ async function init(){
 
       try{
         await loadSavedStartServices();
+        loadBlockedPairs(profile.incompatibilita_servizi);
       }catch(serviceError){
         msg(
           serviceError?.message ||

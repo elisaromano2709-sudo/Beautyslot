@@ -814,6 +814,7 @@
           name:String(row.servizio_nome || "").trim(),
           duration:Math.max(1,Number(row.durata_minuti || 45)),
           price:formatSavedServicePrice(row.prezzo),
+          priceAmount:Number(row.prezzo),
           colorCompatible:
             typeof row.compatibile_colore === "boolean"
               ? row.compatibile_colore
@@ -843,7 +844,7 @@
       try{
         const { data:item, error } = await authClient
           .from("beautyslot_professionisti")
-          .select("user_id,nome_attivita,categorie,piano,calendario_attivo,pubblicato")
+          .select("user_id,nome_attivita,categorie,piano,calendario_attivo,pubblicato,incompatibilita_servizi")
           .eq("user_id", professionalUserId)
           .eq("pubblicato", true)
           .maybeSingle();
@@ -880,6 +881,7 @@
         ...salon,
         name:item.nome_attivita || salon.name || "Attività Beautyslot",
         category:normalizeCategoryForCalendar(item.categorie),
+        blockedPairs:Array.isArray(item.incompatibilita_servizi) ? item.incompatibilita_servizi : [],
         plan:String(item.piano || "").toLowerCase(),
         calendarActive:item.calendario_attivo === true
       };
@@ -993,7 +995,7 @@
         return {ok:false, message:"Questo salone non ha il calendario Beautyslot attivo."};
       }
 
-      const compatibilityError=getColorCompatibilityError(selectedServices);
+      const compatibilityError=getServiceCombinationError(selectedServices);
       if(compatibilityError){
         return {ok:false,compatibility:true,message:compatibilityError};
       }
@@ -1029,6 +1031,9 @@
 
       if(error){
         const reason=String(error.message || "");
+        if(reason.includes("BS_SERVIZI_INCOMPATIBILI")){
+          return {ok:false,compatibility:true,message:CUSTOM_COMBINATION_MESSAGE};
+        }
         if(reason.includes("BS_COLORE_NON_COMPATIBILE")){
           return {ok:false,compatibility:true,message:COLOR_COMPATIBILITY_MESSAGE};
         }
@@ -1097,7 +1102,7 @@
     }
 
     function getTotalPrice(){
-      return selectedServices.reduce((total, service) => total + priceToNumber(service.price), 0);
+      return selectedServices.reduce((total, service) => total + (Number.isFinite(service.priceAmount) ? service.priceAmount : priceToNumber(service.price)), 0);
     }
 
     function getSelectedNames(){
@@ -1131,12 +1136,38 @@
     }
 
     function getColorCompatibilityError(services){
+      // La regola Colore + Trattamenti è specifica di capelli e barba.
+      if(salon.category!=="Parrucchiere" && salon.category!=="Barbiere")return "";
       if(!services.some(service=>compatibilityGroup(service)==="colore"))return "";
       const incompatible=services.find(service=>
         compatibilityGroup(service)==="trattamenti" &&
         !treatmentCanCombineWithColor(service)
       );
       return incompatible ? colorCompatibilityMessage(incompatible) : "";
+    }
+
+    const CUSTOM_COMBINATION_MESSAGE =
+      "Il salone prevede che alcuni dei servizi selezionati vengano eseguiti in appuntamenti separati. Seleziona un'altra combinazione di servizi.";
+
+    function sameCatalogService(service, ref){
+      return service?.dynamicSaved === true &&
+        String(service.groupId || "").trim() === ref?.group &&
+        String(service.name || "").trim() === ref?.name;
+    }
+
+    function getServiceCombinationError(services){
+      const colorError=getColorCompatibilityError(services);
+      if(colorError)return colorError;
+      const pairs=Array.isArray(salon.blockedPairs) ? salon.blockedPairs : [];
+      for(const pair of pairs){
+        if(!pair || !pair.a || !pair.b)continue;
+        const a=services.find(service=>sameCatalogService(service,pair.a));
+        const b=services.find(service=>sameCatalogService(service,pair.b));
+        if(a && b && a.id!==b.id){
+          return "Il salone prevede che “"+a.name+"” e “"+b.name+"” siano eseguiti in appuntamenti separati. Ti invitiamo a scegliere uno dei due servizi.";
+        }
+      }
+      return "";
     }
 
     function treatmentCanCombineWithColor(treatment){
@@ -1209,19 +1240,19 @@
 
       let nextServices;
 
-      if(salon.category === "Parrucchiere"){
+      if(salon.category === "Parrucchiere" || salon.category === "Barbiere"){
+        // Mantiene le alternative nei servizi per capelli e barba.
         nextServices=[
           ...selectedServices.filter(selected=>!sameServiceGroup(selected,service)),
           service
         ];
-      }else if(salon.category === "EstetistaCompleta"){
-        // Conserva la combinabilità delle altre prestazioni.
-        nextServices=[...selectedServices,service];
       }else{
-        nextServices=[service];
+        // Unghie, estetica e le altre categorie possono combinare più servizi,
+        // anche quando appartengono alla stessa sezione personalizzata.
+        nextServices=[...selectedServices,service];
       }
 
-      const compatibilityError=getColorCompatibilityError(nextServices);
+      const compatibilityError=getServiceCombinationError(nextServices);
       if(compatibilityError){
         showCompatibilityAlert(compatibilityError);
         return;
@@ -2103,7 +2134,7 @@
         bookingName
       )) return;
 
-      const compatibilityError=getColorCompatibilityError(selectedServices);
+      const compatibilityError=getServiceCombinationError(selectedServices);
       if(compatibilityError){
         showCompatibilityAlert(compatibilityError);
         return;
