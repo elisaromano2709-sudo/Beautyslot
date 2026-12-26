@@ -30,7 +30,30 @@
       padding:28px 16px 48px;
     }
     .page{width:min(1180px,100%);margin:0 auto}
-    .brand{text-align:center;margin-bottom:26px}
+    .brand{position:relative;text-align:center;margin-bottom:26px}
+    .dashboard-back{
+      position:absolute;
+      top:50%;
+      left:0;
+      transform:translateY(-50%);
+      width:44px;
+      height:44px;
+      display:inline-flex;
+      align-items:center;
+      justify-content:center;
+      border-radius:50%;
+      color:var(--rose-dark);
+      font-size:27px;
+      line-height:1;
+      text-decoration:none;
+      transition:background .18s ease;
+    }
+    .dashboard-back[hidden]{display:none}
+    .dashboard-back:hover{background:rgba(157,104,112,.08)}
+    .dashboard-back:focus-visible{
+      outline:2px solid var(--rose-dark);
+      outline-offset:3px;
+    }
     .brand-name{
       margin:0;
       font-family:Georgia,"Times New Roman",serif;
@@ -257,6 +280,10 @@
 <body>
   <main class="page">
     <header class="brand" aria-label="Beautyslot">
+      <a id="dashboardBackLink" class="dashboard-back" href="login.html"
+         aria-label="Torna alla dashboard" title="Torna alla dashboard" hidden>
+        <span aria-hidden="true">←</span>
+      </a>
       <h2 class="brand-name">Beautyslot</h2>
       <div class="brand-tag">Book beauty. Your way.</div>
     </header>
@@ -435,6 +462,87 @@
         intro.textContent =
           "Confronta i piani e le funzioni disponibili. Per cambiare abbonamento torna alla dashboard e usa il pulsante Cambia piano.";
       }
+    })();
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    (function(){
+      const link=document.getElementById("dashboardBackLink");
+      const routes={
+        free:"dashboard-professionista-free.html",
+        start:"dashboard-professionista-start.html",
+        pro:"dashboard-professionista-pro.html",
+        "trial-pro":"dashboard-professionista-pro.html",
+        business:"dashboard-professionista-business.html",
+        enterprise:"dashboard-professionista-enterprise.html"
+      };
+
+      // Se arrivi da una dashboard, rendi la freccia disponibile anche
+      // se la rete è lenta. Sono ammessi solo i percorsi interni noti.
+      let fromDashboard="";
+      try{
+        const from=new URL(document.referrer);
+        for(const file of Object.values(routes)){
+          const expected=new URL(file,window.location.href);
+          if(from.origin===expected.origin && from.pathname===expected.pathname){
+            fromDashboard=file;
+            break;
+          }
+        }
+      }catch(error){}
+
+      function showBack(destination){
+        link.href=destination;
+        link.hidden=false;
+      }
+      if(fromDashboard) showBack(fromDashboard);
+
+      let sb;
+      let pending;
+      async function resolveDashboard(){
+        try{
+          if(!window.supabase) return fromDashboard;
+          if(!sb){
+            sb=window.supabase.createClient(
+              "https://kfhjydwgjtiyjdkedvrp.supabase.co",
+              "sb_publishable_BueoI4fhTcQCdkaGnrtk9g_A0cJRkh7",
+              {auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}}
+            );
+          }
+          const {data:authData,error:authError}=await sb.auth.getUser();
+          if(authError || !authData?.user) return fromDashboard;
+          const {data:profile,error:profileError}=await sb
+            .from("beautyslot_professionisti")
+            .select("piano")
+            .eq("user_id",authData.user.id)
+            .maybeSingle();
+          if(profileError || !profile) return fromDashboard;
+          const plan=String(profile.piano||"").trim().toLowerCase();
+          return Object.prototype.hasOwnProperty.call(routes,plan) ? routes[plan] : "login.html";
+        }catch(error){
+          return fromDashboard;
+        }
+      }
+
+      function refreshDestination(){
+        if(pending)return pending;
+        pending=resolveDashboard().then(destination=>{
+          if(destination)showBack(destination);
+          return destination;
+        }).finally(()=>{pending=null;});
+        return pending;
+      }
+      refreshDestination();
+
+      link.addEventListener("click",async function(event){
+        if(event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)return;
+        event.preventDefault();
+        const destination=await refreshDestination();
+        window.location.assign(destination||fromDashboard||"login.html");
+      });
+      window.addEventListener("pageshow",function(event){
+        if(event.persisted)refreshDestination();
+      });
     })();
   </script>
 </body>
