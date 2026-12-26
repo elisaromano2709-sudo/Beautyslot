@@ -257,7 +257,14 @@ button{cursor:pointer}
   font-size:18px;
   color:#685d61;
 }
-.timeline-hours,.timeline-day{min-width:0;border-right:1px solid #efe7e9}
+/* Piccolo margine iniziale condiviso: la scala oraria resta invariata. */
+.timeline-hours,.timeline-day{
+  --agenda-top-gap:6px;
+  min-width:0;
+  border-right:1px solid #efe7e9;
+  padding-top:var(--agenda-top-gap);
+}
+.timeline-hours{background:#fcfbfb}
 .week .timeline-day:last-child,.day-timeline .timeline-day{border-right:0}
 .timeline-day{position:relative;isolation:isolate;background:#fff}
 .timeline-hours .time,.timeline-day .slot{
@@ -283,7 +290,7 @@ button{cursor:pointer}
 .closed-hour{opacity:.45;background:#faf8f8}
 .timeline-events{
   position:absolute;
-  inset:0 4px;
+  inset:var(--agenda-top-gap) 4px 0;
   pointer-events:none;
   z-index:1;
 }
