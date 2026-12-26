@@ -2539,12 +2539,8 @@ function startRowTemplate(groupId,row={}){
         <input class="start-name" type="text" value="${escStart(row.name||"")}" placeholder="Nome servizio" required>
       </div>
       <div class="service-field">
-        <label>Durata</label>
-        <div class="select-shell"><select class="start-duration" required>
-          ${[15,30,45,60,75,90,105,120,150,180].map(v=>
-            `<option value="${v}" ${Number(row.duration||45)===v?"selected":""}>${v} min</option>`
-          ).join("")}
-        </select></div>
+        <label>Durata (minuti)</label>
+        <input class="start-duration" type="number" min="1" max="1439" step="1" inputmode="numeric" aria-label="Durata del servizio in minuti" value="${escStart(row.duration??45)}" required>
       </div>
       <div class="service-field">
         <label>Prezzo</label>
