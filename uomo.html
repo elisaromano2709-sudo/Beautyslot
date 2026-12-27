@@ -1192,7 +1192,13 @@
       }
     }
 
-  </style>
+  
+    /* Collegamento alla vetrina completa dei preferiti. */
+    .favorites-heading-link{display:flex;align-items:center;justify-content:space-between;gap:12px;color:inherit;text-decoration:none;min-height:44px}
+    .favorites-heading-link:hover{text-decoration:underline;text-underline-offset:4px}
+    .favorites-heading-link:focus-visible{outline:2px solid currentColor;outline-offset:3px;border-radius:4px}
+    .favorites-heading-link span{font-family:Arial,sans-serif;font-size:20px;line-height:1}
+    </style>
 </head>
 
 <body>
@@ -1327,7 +1333,7 @@
   </nav>
 
   <div class="favorites-panel" id="favoritesPanel">
-    <h4>I tuoi preferiti</h4>
+    <h4><a class="favorites-heading-link" href="preferiti.html?tema=uomo">I tuoi preferiti <span aria-hidden="true">→</span></a></h4>
     <div id="favoritesList"></div>
   </div>
 
@@ -2242,7 +2248,13 @@
 
     // Preferiti salvati nel browser
     const STORAGE_KEY = "beautyslot_preferiti_uomo";
-    let favorites = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+    function readFavorites(){
+      try{
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+        return Array.isArray(saved) ? [...new Set(saved.filter(id => typeof id === "string"))] : [];
+      }catch(error){ return []; }
+    }
+    let favorites = readFavorites();
 
     const favCount = document.getElementById("favCount");
     const favoritesButton = document.getElementById("favoritesButton");
@@ -2281,8 +2293,8 @@
 
         return `
           <a class="favorite-item" href="${href}">
-            <strong>${card.dataset.name}</strong>
-            <span>${card.dataset.category}</span>
+            <strong>${freeEscapeHtml(card.dataset.name)}</strong>
+            <span>${freeEscapeHtml(card.dataset.category)}</span>
           </a>
         `;
       }).join("");
@@ -2300,6 +2312,7 @@
         event.stopPropagation();
         const id = card.dataset.id;
 
+        favorites = readFavorites();
         favorites = favorites.includes(id)
           ? favorites.filter(x => x !== id)
           : [...favorites, id];
@@ -2515,8 +2528,19 @@
       }
     }
 
+    // Aggiorna stelle e contatore quando si torna dalla vetrina dei preferiti,
+    // anche se il browser ripristina la pagina dalla cache di navigazione.
+    function refreshFavoritesFromStorage(){
+      favorites = readFavorites();
+      renderFavorites();
+      syncStars();
+    }
+    window.addEventListener("pageshow", refreshFavoritesFromStorage);
+    window.addEventListener("storage", event => {
+      if(event.key === STORAGE_KEY || event.key === null) refreshFavoritesFromStorage();
+    });
     applyFilters();
-    saveFavorites();
+    refreshFavoritesFromStorage();
     loadRegisteredBusinesses();
   </script>
 
