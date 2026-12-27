@@ -1335,6 +1335,39 @@ body{padding-bottom:90px}
 .bottom-nav .floating-favorites svg{stroke:none;}
 .bottom-nav .fav-count{top:-3px;right:-3px;min-width:27px;height:27px;background:#514e46;color:#fff;font-size:13px;font-weight:600;}
 @media(max-width:600px){.bottom-nav{left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));grid-template-columns:repeat(3,54px)}.bottom-nav .bottom-nav-item{width:54px;height:54px}.bottom-nav .bottom-nav-item svg{width:26px;height:26px}.bottom-nav .fav-count{min-width:20px;height:20px;font-size:10px}}
+
+/* Correzione layout vetrina */
+body{min-height:100dvh;padding-bottom:calc(120px + env(safe-area-inset-bottom,0px));}
+.section{padding-bottom:32px;}
+.bottom-nav{left:16px;right:16px;z-index:90;}
+.vetrina-footer{display:none!important;}
+.brand{width:auto;max-width:none;}
+.brand-tag{white-space:nowrap;}
+@media(max-width:600px){body{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px));}.bottom-nav{left:12px;right:12px;}.section{padding-bottom:20px;}}
+
+/* Dimensioni originali della navigazione rapida */
+.bottom-nav{left:18px;right:18px;bottom:calc(18px + env(safe-area-inset-bottom,0px));grid-template-columns:repeat(3,58px);}
+.bottom-nav .bottom-nav-item{width:58px;height:58px;}
+.bottom-nav .bottom-nav-item svg{width:27px;height:27px;}
+.bottom-nav .fav-count{min-width:19px;height:19px;font-size:10px;}
+@media(max-width:600px){.bottom-nav{left:14px;right:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));grid-template-columns:repeat(3,52px)}.bottom-nav .bottom-nav-item{width:52px;height:52px}.bottom-nav .bottom-nav-item svg{width:27px;height:27px}}
+
+/* Icone geometriche Beautyslot */
+.bottom-nav .bottom-nav-item svg{stroke-width:1.9;stroke-linecap:square;stroke-linejoin:miter;}
+.bottom-nav .floating-favorites svg{fill:#aa8a54;stroke:none;}
+.fav-btn svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:miter;}
+.fav-btn.active svg{fill:#aa8a54;stroke:#aa8a54;}
+
+/* Intestazione come riferimento PDF */
+.topbar{background:var(--card);border-bottom:1px solid var(--line);box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;}
+.topbar .icon-btn{background:var(--card);border:1px solid var(--line);}
+.topbar .hamburger{display:flex;flex-direction:column;align-items:center;gap:4px;}
+.topbar .hamburger span{display:block;width:14px;height:2px;min-height:2px;flex:0 0 2px;border-radius:0;background:currentColor;}
+
+/* Allineamento al riferimento */
+.topbar .brand{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:max-content;}
+.brand-tag{white-space:nowrap;font-size:8px;letter-spacing:1.6px;}
+.topbar .hamburger{gap:3px;}
 </style>
 </head>
 
@@ -1462,28 +1495,16 @@ body{padding-bottom:90px}
 
   <nav class="bottom-nav" aria-label="Navigazione rapida">
   <button class="bottom-nav-item floating-map" id="mapButton" aria-label="Apri mappa dei professionisti vicini" title="Mappa vicino a te">
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <circle cx="12" cy="12" r="8.5"></circle>
-      <path d="M3.8 12h16.4"></path>
-      <path d="M12 3.5c2.4 2.4 3.7 5.2 3.7 8.5S14.4 18.1 12 20.5"></path>
-      <path d="M12 3.5C9.6 5.9 8.3 8.7 8.3 12s1.3 6.1 3.7 8.5"></path>
-    </svg>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3c3 2.5 4 5.5 4 9s-1 6.5-4 9M12 3c-3 2.5-4 5.5-4 9s1 6.5 4 9"></path></svg>
   </button>
   <a class="bottom-nav-item bottom-home" href="./scelta-trattamenti.html" aria-label="Torna alla scelta trattamenti" title="Home">
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M3.5 10.5L12 3.8l8.5 6.7"></path>
-      <path d="M5.8 9.2V20h12.4V9.2"></path>
-      <path d="M9.6 20v-6.2h4.8V20"></path>
-    </svg>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 11 12 3l9.5 8M5.5 9v12h13V9M9.5 21v-7h5v7"></path></svg>
   </a>
   <button class="bottom-nav-item floating-favorites" id="favoritesButton" aria-label="Preferiti">
-    <svg viewBox="0 0 24 24">
-      <path d="M12 3.5l2.6 5.2 5.7.8-4.1 4 1 5.7-5.2-2.7-5.2 2.7 1-5.7-4.1-4 5.7-.8L12 3.5z"></path>
-    </svg>
+    <svg viewBox="0 0 24 24"><path d="M12 2 15.1 8.5 22.3 9.5 17.1 14.6 18.3 21.8 12 18.4 5.7 21.8 6.9 14.6 1.7 9.5 8.9 8.5Z"></path></svg>
     <span class="fav-count" id="favCount">0</span>
   </button>
   </nav>
-  <footer class="vetrina-footer">Vetrina Donna<span>donna.html</span></footer>
 
   <div class="favorites-panel" id="favoritesPanel">
     <h4><a class="favorites-heading-link" href="preferiti.html?tema=donna">I tuoi preferiti <span aria-hidden="true">→</span></a></h4>
@@ -2628,9 +2649,7 @@ body{padding-bottom:90px}
                 : '<div class="shop-mark">' + freeInitials(item.nome_attivita) + '</div>'
               }
               <button class="fav-btn" aria-label="Aggiungi ai preferiti">
-                <svg viewBox="0 0 24 24">
-                  <path d="M12 20S3 14.5 3 8.5a4.5 4.5 0 0 1 9-1 4.5 4.5 0 0 1 9 1C21 14.5 12 20 12 20Z"></path>
-                </svg>
+                <svg viewBox="0 0 24 24"><path d="M12 2 15.1 8.5 22.3 9.5 17.1 14.6 18.3 21.8 12 18.4 5.7 21.8 6.9 14.6 1.7 9.5 8.9 8.5Z"></path></svg>
               </button>
             </div>
 
