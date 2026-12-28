@@ -666,7 +666,115 @@
     @media(max-width:350px){.info-grid{grid-template-columns:1fr}.time{font-size:11px}}
     @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;scroll-behavior:auto!important}}
 
-  </style>
+  
+/* Beautyslot — modifica esclusivamente visiva della vetrina originale. */
+:root {
+  --bg:#f3f1ed;--card:#fdfcf9;--text:#302d29;--muted:#6d6962;
+  --line:#ddd8cf;--rose:#867661;--rose-dark:#34312d;--soft:#f4f1eb;
+  --shadow:none;--serif:BeautySerif,Georgia,"Times New Roman",serif;
+  --sans:BeautySans,"Helvetica Neue",Arial,sans-serif;
+  --panel-pad:clamp(22px,1.9vw,38px);
+  --panel-radius:clamp(15px,1.35vw,25px);
+  --grid-gap:clamp(16px,1.65vw,32px)
+}
+*,*::before,*::after{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{background:var(--bg);color:var(--text);font-family:var(--sans);margin:0;min-height:100%}
+body{padding-bottom:clamp(24px,3vw,60px)}
+.topbar{min-height:clamp(76px,6.45vw,124px);padding:10px 5.6%;background:var(--card);border-bottom:1px solid var(--line);grid-template-columns:52px minmax(0,1fr) 52px}
+.back{border:1px solid var(--line);border-radius:50%;background:transparent;color:var(--text);font-family:Arial,sans-serif;font-size:26px}
+.brand{display:flex;flex-direction:column;justify-content:center;align-items:center;min-width:0;text-align:center}
+.brand-logo{display:none}
+.brand-name,.brand-tag{position:static;width:auto;height:auto;clip:auto;clip-path:none;overflow:visible;white-space:normal;margin:0;padding:0;border:0}
+.brand-name{font-family:var(--serif);font-size:clamp(31px,2.7vw,52px);font-weight:400;line-height:1.04;color:var(--text);letter-spacing:-.7px}
+.brand-tag{margin-top:5px;font-size:clamp(8px,.6vw,11px);letter-spacing:.21em;color:var(--rose);text-transform:uppercase}
+.page{width:min(1668px,87%);max-width:100%;margin:clamp(22px,2.3vw,44px) auto 0}
+.hero-card{
+  display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);
+  grid-template-areas:"photo summary" "details booking" "gallery gallery" "note note";
+  align-items:stretch;gap:var(--grid-gap);
+  width:100%;min-width:0;max-width:100%;overflow:visible;
+  background:none;border:0;border-radius:0;box-shadow:none
+}
+.content{display:contents;padding:0}
+/* The photo is stretched by its grid track, not by its intrinsic aspect ratio.
+   Positioning the image inside a clipped container prevents all spillover. */
+.hero-card .salon-image{
+  grid-area:photo;position:relative;display:grid;place-items:center;
+  contain:layout paint;isolation:isolate;overflow:hidden;
+  width:100%;max-width:100%;min-width:0;height:auto;max-height:none;
+  min-height:clamp(260px,22vw,425px);aspect-ratio:auto;
+  border-radius:var(--panel-radius);background:#e9e3d8;align-self:stretch
+}
+.hero-card .salon-image>img{display:block;position:absolute;inset:0;width:100%;height:100%;max-width:100%;max-height:100%;object-fit:cover;object-position:center}
+.hero-card .salon-image .fallback{position:absolute;inset:0;width:100%;height:100%;min-height:0;font:clamp(48px,4.2vw,80px) var(--serif);color:var(--rose);background:linear-gradient(120deg,#e9e2d5,#f5f2eb)}
+.salon-summary,.salon-detail,.salon-booking,.work-gallery-section{
+  min-width:0;width:100%;max-width:100%;padding:var(--panel-pad);
+  background:var(--card);border:1px solid var(--line);border-radius:var(--panel-radius);
+  box-shadow:none;margin:0;overflow-wrap:anywhere
+}
+.salon-summary{grid-area:summary;display:flex;flex-direction:column;align-items:stretch}
+.category{display:block;width:fit-content;max-width:100%;margin:0;padding:0;border:0;background:none;color:var(--rose);font-size:clamp(11px,.8vw,15px);line-height:1.4;font-weight:700;letter-spacing:.1px}
+.plan-badge{align-self:flex-start;border:1px solid var(--line);background:var(--soft);color:var(--rose);margin:8px 0 0;padding:5px 8px;letter-spacing:.3px;font-size:10px}.plan-dot{background:var(--rose)}
+.salon-summary h1{font-family:var(--serif);font-size:clamp(30px,3vw,58px);line-height:1.1;letter-spacing:-.4px;color:var(--text);margin:clamp(12px,1.2vw,20px) 0 8px;font-weight:400;overflow-wrap:anywhere}
+.rating{color:var(--muted);font-size:clamp(14px,1.08vw,20px);line-height:1.55}.rating:empty{display:none}
+.info-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:auto;padding-top:clamp(22px,2vw,40px);width:100%;min-width:0}
+.info-card{min-width:0;max-width:100%;padding:12px 10px;border:1px solid var(--line);border-radius:12px;background:var(--card);text-align:center;display:flex;flex-direction:column;justify-content:center}
+.info-card .label{margin:0 0 5px;color:var(--text);font-size:clamp(12px,.84vw,15px);font-weight:700;text-transform:none;letter-spacing:0}
+.info-card .value{color:var(--muted);font-size:clamp(12px,.78vw,14px);line-height:1.45;overflow-wrap:anywhere;min-width:0}
+.info-card .value a{text-decoration:underline;text-underline-offset:2px;color:var(--text);border:0}
+.salon-detail{grid-area:details;min-height:clamp(310px,25.9vw,500px)}
+.salon-booking{grid-area:booking;display:flex;flex-direction:column;min-height:clamp(310px,25.9vw,500px)}
+.hours,.specialties-box,.calendar-box{width:100%;min-width:0;margin:0;padding:0;border:0;border-radius:0;box-shadow:none;background:none}
+.hours>.label,.specialties-box>.label,.calendar-box>.label,.work-gallery-title{
+  font-family:var(--serif);font-weight:400;font-size:clamp(25px,1.95vw,37px);
+  line-height:1.2;letter-spacing:-.2px;text-transform:none;color:var(--text);margin:0 0 14px
+}
+.hours-list{display:grid;gap:0;margin:0;width:100%;min-width:0}
+.hour-row,.hour-row:last-child{padding:clamp(10px,.95vw,18px) 0;border-bottom:1px solid var(--line);gap:14px;min-width:0;align-items:baseline;font-size:clamp(13px,1vw,18px);line-height:1.45}
+.day{color:var(--text);font-weight:700;flex:0 1 auto;max-width:48%;min-width:0;overflow-wrap:anywhere}
+.time{color:var(--muted);font-weight:400;text-align:right;min-width:0;overflow-wrap:anywhere}
+.specialties-box{margin-top:clamp(21px,1.7vw,34px)}
+.specialties-box>.label{margin-bottom:10px}
+.specialties-copy{font-size:clamp(14px,1.04vw,20px);color:var(--muted);margin:0;line-height:1.55}
+.calendar-box>.label{margin-bottom:clamp(20px,1.55vw,30px)}
+.calendar-help,.calendar-inactive,.calendar-inactive strong,.calendar-inactive span{font-family:var(--sans);font-size:clamp(15px,1.12vw,21px);line-height:1.55;font-weight:400;color:var(--muted);text-align:left}
+.calendar-help{margin:0 0 clamp(22px,2.9vw,54px)}
+.calendar-inactive{border:0;padding:0;border-radius:0;background:none}
+.calendar-inactive strong{margin:0}.calendar-inactive span{margin:6px 0 0}
+.calendar-button,.action{display:flex;justify-content:center;align-items:center;width:100%;min-width:0;max-width:100%;min-height:clamp(48px,3.4vw,65px);padding:12px 10px;font-size:clamp(13px,.96vw,18px);font-weight:700;letter-spacing:0;text-transform:none;line-height:1.35;text-align:center;border-radius:clamp(10px,.9vw,16px);text-decoration:none;overflow-wrap:anywhere}
+.calendar-button{background:#34312d;border:1px solid #34312d;color:white;min-height:clamp(51px,3.7vw,70px)}
+.calendar-button:hover{background:#514b43;border-color:#514b43;transform:none;filter:none}
+.actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0 0;min-width:0}
+.actions .action:first-child{grid-column:1/-1}
+.action{background:var(--card);border:1px solid var(--line);color:var(--text)}.action:hover{background:var(--soft);border-color:#b9af9f}
+.salone-free .actions{grid-template-columns:1fr}
+.salone-free .actions,.salon-booking:has(.calendar-inactive[style*="block"]) .actions{margin-top:clamp(24px,2.7vw,50px)}
+.salone-free #callAction,.salon-booking:has(.calendar-inactive[style*="block"]) #callAction{background:#34312d;border-color:#34312d;color:white}
+.work-gallery-section{grid-area:gallery;margin:0;padding:var(--panel-pad)}
+.work-gallery-title{margin:0}
+.work-gallery-shell,.work-gallery{min-width:0;max-width:100%}
+.work-gallery-item{border-radius:12px}
+.demo-note{grid-area:note;margin:0;color:var(--muted);font-size:12px;text-align:center;line-height:1.5}
+button:focus-visible,a:focus-visible{outline:2px solid var(--rose);outline-offset:3px}
+@media(max-width:1000px){.page{width:calc(100% - 44px)}:root{--panel-pad:20px}.hero-card{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}}
+@media(max-width:720px){
+  .topbar{min-height:76px;padding:8px 12px;grid-template-columns:44px minmax(0,1fr) 44px}
+  .page{width:calc(100% - 24px);margin-top:15px}
+  .hero-card{grid-template-columns:minmax(0,1fr);grid-template-areas:"photo" "summary" "details" "booking" "gallery" "note";gap:14px}
+  .hero-card .salon-image{height:clamp(200px,56vw,350px);min-height:0;max-height:none;width:100%;border-radius:16px}
+  .salon-summary,.salon-detail,.salon-booking,.work-gallery-section{padding:20px 17px;border-radius:16px;min-height:0}
+  .salon-summary h1{font-size:35px}
+  .info-grid{padding-top:22px;gap:9px}
+  .info-card{padding:12px 8px}
+  .hours>.label,.specialties-box>.label,.calendar-box>.label,.work-gallery-title{font-size:27px}
+  .hour-row,.hour-row:last-child{font-size:13px;gap:9px;padding:12px 0}
+  .day{max-width:43%}.calendar-help{margin-bottom:20px}
+  .actions{grid-template-columns:1fr;gap:9px}
+}
+@media(max-width:340px){.info-grid{grid-template-columns:1fr}.salon-summary,.salon-detail,.salon-booking{padding:17px 13px}.hour-row{font-size:12px}}
+
+</style>
 </head>
 
 <body>
@@ -688,24 +796,12 @@
       <div class="salon-image" id="salonImage"></div>
 
       <div class="content">
-        <span class="category" id="category"></span>
+        
+        <div class="salon-summary">
+<span class="category" id="category"></span>
         <h1 id="salonName"></h1>
         <div class="rating" id="rating"></div>
-
-        <section class="work-gallery-section" id="workGallerySection" aria-label="Foto dei lavori">
-          <div class="work-gallery-head">
-            <div class="work-gallery-title">I nostri lavori</div>
-            <div class="work-gallery-nav" id="workGalleryNav">
-              <button class="gallery-nav-btn" id="workGalleryPrev" type="button" aria-label="Scorri foto precedenti">‹</button>
-              <button class="gallery-nav-btn" id="workGalleryNext" type="button" aria-label="Scorri foto successive">›</button>
-            </div>
-          </div>
-          <div class="work-gallery-shell">
-            <div class="work-gallery" id="workGallery"></div>
-          </div>
-        </section>
-
-        <div class="info-grid">
+<div class="info-grid">
           <div class="info-card">
             <div class="label">Telefono</div>
             <div class="value" id="phone"></div>
@@ -726,43 +822,54 @@
             <div class="value" id="tiktok"></div>
           </div>
         </div>
-
-        <section class="hours">
+        </div>
+        <div class="salon-detail">
+<section class="hours">
           <div class="label">Orari di apertura</div>
           <div class="hours-list" id="hoursList"></div>
         </section>
-
-        <section class="specialties-box">
+<section class="specialties-box">
           <div class="label">Specializzazioni</div>
           <div class="specialties-copy" id="specialtiesText">Specializzati in —</div>
         </section>
-
-
-        <section class="calendar-box">
+        </div>
+        <div class="salon-booking">
+<section class="calendar-box">
           <div class="label">Prenotazione</div>
 
           <div class="calendar-active" id="calendarActive">
-            <a class="calendar-button" id="calendarAction" href="./calendario-donna.html?id=hair-01">
-              Apri calendario Beautyslot
-            </a>
             <div class="calendar-help">
               Scegli direttamente giorno e orario disponibili.
             </div>
+            <a class="calendar-button" id="calendarAction" href="./calendario-donna.html?id=hair-01">
+              Apri calendario Beautyslot
+            </a>
           </div>
 
           <div class="calendar-inactive" id="calendarInactive">
             <strong>Questo salone non ha il calendario Beautyslot attivo</strong>
           </div>
         </section>
-
-        <div class="actions">
+<div class="actions">
           <a class="action" id="callAction" href="#">Chiama il salone</a>
           <a class="action" id="instagramAction" href="#" target="_blank" rel="noopener">Apri Instagram</a>
           <a class="action" id="facebookAction" href="#" target="_blank" rel="noopener">Apri Facebook</a>
           <a class="action" id="tiktokAction" href="#" target="_blank" rel="noopener">Apri TikTok</a>
         </div>
-
-        <div class="demo-note">
+        </div>
+<section class="work-gallery-section" id="workGallerySection" aria-label="Foto dei lavori">
+          <div class="work-gallery-head">
+            <div class="work-gallery-title">I nostri lavori</div>
+            <div class="work-gallery-nav" id="workGalleryNav">
+              <button class="gallery-nav-btn" id="workGalleryPrev" type="button" aria-label="Scorri foto precedenti">‹</button>
+              <button class="gallery-nav-btn" id="workGalleryNext" type="button" aria-label="Scorri foto successive">›</button>
+            </div>
+          </div>
+          <div class="work-gallery-shell">
+            <div class="work-gallery" id="workGallery"></div>
+          </div>
+        </section>
+<div class="demo-note">
           La scheda cambia automaticamente in base all'abbonamento del salone: Beautyslot Free mostra i contatti standard, mentre gli abbonamenti con calendario permettono la prenotazione online.
         </div>
       </div>
