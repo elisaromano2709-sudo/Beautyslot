@@ -147,6 +147,9 @@
       .cancel-dialog-actions{flex-direction:column}
     }
 
+    .booking-read-status{margin-top:14px;padding:12px;border:1px solid var(--line);border-radius:11px;color:var(--muted);font-size:13px;line-height:1.55}
+    .booking-read-status[hidden]{display:none!important}
+    .booking-read-status .action-btn{min-height:36px;margin-top:8px;padding:6px 12px}
   </style>
 </head>
 <body>
@@ -167,6 +170,10 @@
       <p class="lead">Qui troverai gli appuntamenti associati al tuo account Beautyslot.</p>
 
       <div id="bookingsList"></div>
+      <div id="bookingReadStatus" class="booking-read-status" role="status" hidden>
+        <span id="bookingReadMessage"></span>
+        <button id="bookingReadRetry" class="action-btn" type="button">Riprova</button>
+      </div>
 
       <div class="empty" id="empty">
         Non ci sono ancora prenotazioni associate al tuo account.
@@ -201,6 +208,15 @@
           auth:{
             persistSession:true,
             autoRefreshToken:true
+          },
+          global:{
+            fetch:(input,init)=>{
+              const url=typeof input==="string" ? input : String(input?.url || input);
+              if(url.includes("/rpc/beautyslot_segna_prenotazioni_lette")){
+                return fetch(input,{...init,keepalive:true});
+              }
+              return fetch(input,init);
+            }
           }
         }
       );
@@ -262,67 +278,118 @@
     let bookingsLoadVersion = 0;
 
 
-    // Registra soltanto gli appuntamenti realmente mostrati nella parte visibile
-    // della pagina. Non basta aver aperto il menu o caricato una scheda in background.
+    // Dopo il caricamento riuscito, l'intera lista corrente è stata consultata.
+    // Nessuna notifica viene cancellata aprendo soltanto il menu o in assenza
+    // di prenotazioni caricate e verificate dell'account autenticato.
+    const readStatus = document.getElementById("bookingReadStatus");
+    const readMessage = document.getElementById("bookingReadMessage");
+    const readRetry = document.getElementById("bookingReadRetry");
+    const backLink = document.getElementById("backLink");
     let renderedBookingsUserId = null;
-    let renderedBookingsVersion = 0;
-    let bookingReadFrame = null;
+    let renderedBookingIds = [];
+    let bookingReadPromise = null;
+    let returningToSalons = false;
     const viewedBookingReceipts = new Set();
-    const pendingBookingReceipts = new Set();
 
-    async function markVisibleBookings(ids, userId){
-      if(!userId || currentUser?.id !== userId ||
-         document.visibilityState !== "visible") return;
-      const newIds = [...new Set(ids)].filter(id=>{
-        const key = userId + ":" + id;
-        return id && !viewedBookingReceipts.has(key) &&
-          !pendingBookingReceipts.has(key);
-      });
-      if(!newIds.length) return;
-      newIds.forEach(id=>pendingBookingReceipts.add(userId + ":" + id));
+    function clearRenderedBookings(){
+      renderedBookingsUserId = null;
+      renderedBookingIds = [];
+      readStatus.hidden = true;
+    }
 
+    async function persistRenderedBookings(){
+      const userId = renderedBookingsUserId;
+      if(document.visibilityState !== "visible" ||
+         !userId || currentUser?.id !== userId ||
+         !renderedBookingIds.length) return true;
+
+      // Se un salvataggio è già in corso, attendilo prima di registrare
+      // eventuali nuove righe arrivate nel frattempo.
+      if(bookingReadPromise){
+        const result = await bookingReadPromise;
+        if(!result) return false;
+        return persistRenderedBookings();
+      }
+
+      const ids = [...new Set(renderedBookingIds.map(String))]
+        .filter(id=>id && !viewedBookingReceipts.has(userId+":"+id));
+      if(!ids.length) return true;
+
+      const task = (async ()=>{
+        try{
+          // Piccoli blocchi per rispettare il limite del fetch keepalive.
+          for(let offset=0;offset<ids.length;offset+=150){
+            const part = ids.slice(offset,offset+150);
+            const {error} = await sb.rpc("beautyslot_segna_prenotazioni_lette", {
+              p_prenotazione_ids:part,
+              p_tema:tema
+            });
+            if(error) throw error;
+          }
+
+          // Controlla che il server abbia aggiornato davvero il pallino.
+          // Se c'è ancora una notifica (ad esempio per un appuntamento appena
+          // arrivato), non fingere che sia stata letta.
+          const verification = await sb.rpc("beautyslot_ha_prenotazioni_non_lette", {
+            p_tema:tema
+          });
+          if(verification.error) throw verification.error;
+          if(verification.data !== false){
+            if(renderedBookingsUserId === userId){
+              readMessage.textContent="C’è ancora una prenotazione da visualizzare. Aggiorna l’elenco e riprova.";
+              readStatus.hidden = false;
+            }
+            return false;
+          }
+
+          ids.forEach(id=>viewedBookingReceipts.add(userId+":"+id));
+          if(renderedBookingsUserId === userId){
+            readStatus.hidden = true;
+          }
+          return true;
+        }catch(error){
+          console.error("Beautyslot: impossibile registrare la lettura.",error);
+          if(renderedBookingsUserId === userId){
+            readMessage.textContent="Le prenotazioni sono state caricate, ma non è stato possibile aggiornare la notifica. Riprova.";
+            readStatus.hidden = false;
+          }
+          return false;
+        }
+      })();
+      bookingReadPromise = task;
       try{
-        const {error} = await sb.rpc("beautyslot_segna_prenotazioni_lette", {
-          p_prenotazione_ids: newIds,
-          p_tema: tema
-        });
-        if(error) throw error;
-        newIds.forEach(id=>viewedBookingReceipts.add(userId + ":" + id));
-      }catch(error){
-        console.warn("Beautyslot: stato di visualizzazione non salvato.", error);
+        return await task;
       }finally{
-        newIds.forEach(id=>pendingBookingReceipts.delete(userId + ":" + id));
+        if(bookingReadPromise === task) bookingReadPromise = null;
       }
     }
 
-    function scheduleVisibleBookingCheck(){
-      if(bookingReadFrame !== null) return;
-      bookingReadFrame = window.requestAnimationFrame(()=>{
-        bookingReadFrame = null;
-        if(document.visibilityState !== "visible" ||
-           !renderedBookingsUserId || currentUser?.id !== renderedBookingsUserId ||
-           renderedBookingsVersion !== bookingsLoadVersion ||
-           cancelModal.classList.contains("open")) return;
+    readRetry.addEventListener("click",async ()=>{
+      readRetry.disabled = true;
+      try { await persistRenderedBookings(); }
+      finally { readRetry.disabled = false; }
+    });
 
-        const viewportHeight = window.innerHeight;
-        const viewportWidth = window.innerWidth;
-        const ids = [...bookingsList.querySelectorAll(".booking.show[data-booking-id]")]
-          .filter(card=>{
-            const rect = card.getBoundingClientRect();
-            const visibleHeight = Math.min(rect.bottom,viewportHeight) - Math.max(rect.top,0);
-            return rect.width > 0 && rect.height > 0 && rect.right > 0 &&
-              rect.left < viewportWidth &&
-              visibleHeight >= Math.min(70,rect.height * 0.2);
-          })
-          .map(card=>card.dataset.bookingId);
-        markVisibleBookings(ids, renderedBookingsUserId);
-      });
-    }
+    backLink.addEventListener("click",async event=>{
+      if(event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+      if(!renderedBookingsUserId || !renderedBookingIds.length) return;
+      event.preventDefault();
+      if(returningToSalons) return;
+      returningToSalons = true;
 
-    window.addEventListener("scroll",scheduleVisibleBookingCheck,{passive:true});
-    window.addEventListener("resize",scheduleVisibleBookingCheck);
-    window.addEventListener("focus",scheduleVisibleBookingCheck);
-    document.addEventListener("visibilitychange",scheduleVisibleBookingCheck);
+      // Evita che il ritorno immediato interrompa la scrittura dello stato.
+      // Se la rete è indisponibile, non bloccare indefinitamente la freccia.
+      let timer;
+      try{
+        await Promise.race([
+          persistRenderedBookings(),
+          new Promise(resolve=>{timer=setTimeout(resolve,5000)})
+        ]);
+      }finally{
+        clearTimeout(timer);
+        window.location.assign(backLink.href);
+      }
+    });
 
     function formatDate(value){
       if(!value){
@@ -431,7 +498,6 @@
         "aria-hidden",
         "true"
       );
-      scheduleVisibleBookingCheck();
     }
 
     function bookingCard(booking){
@@ -549,9 +615,12 @@
 
       if(previousUserId!==currentUser?.id){
         bookingsList.replaceChildren();
+        clearRenderedBookings();
+        viewedBookingReceipts.clear();
       }
 
       if(!currentUser){
+        clearRenderedBookings();
         // Non mostrare copie locali: non sono verificabili e possono
         // appartenere a un altro account o a una prenotazione annullata.
         bookingsList.replaceChildren();
@@ -600,6 +669,7 @@
           "Beautyslot mie prenotazioni:",
           error
         );
+        clearRenderedBookings();
         bookingsList.replaceChildren();
         emptyBox.textContent=
           "Non riesco a caricare le prenotazioni in questo momento.";
@@ -626,6 +696,7 @@
           });
 
       if(!themeRows.length){
+        clearRenderedBookings();
         bookingsList.replaceChildren();
         emptyBox.textContent=
           "Non ci sono ancora prenotazioni associate al tuo account.";
@@ -749,8 +820,9 @@
         "none";
 
       renderedBookingsUserId = currentUser.id;
-      renderedBookingsVersion = loadVersion;
-      scheduleVisibleBookingCheck();
+      renderedBookingIds = themeRows
+        .map(row=>row.id == null ? "" : String(row.id)).filter(Boolean);
+      await persistRenderedBookings();
     }
 
     function subscribeBookingsRealtime(){
@@ -959,11 +1031,17 @@
     // o dopo una disdetta del professionista). Il controllo periodico visibile
     // è un supporto se il canale Realtime non consegna immediatamente l'evento.
     document.addEventListener("visibilitychange",()=>{
-      if(document.visibilityState==="visible")initBookingsPage();
+      if(document.visibilityState==="visible"){
+        persistRenderedBookings();
+        initBookingsPage();
+      }
     });
 
     window.addEventListener("pageshow",event=>{
-      if(event.persisted)initBookingsPage();
+      if(event.persisted){
+        returningToSalons = false;
+        initBookingsPage();
+      }
     });
 
     const bookingsRefreshTimer=window.setInterval(()=>{
