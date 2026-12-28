@@ -1368,6 +1368,26 @@ body{min-height:100dvh;padding-bottom:calc(120px + env(safe-area-inset-bottom,0p
 .topbar .brand{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:max-content;}
 .brand-tag{white-space:nowrap;font-size:8px;letter-spacing:1.6px;}
 .topbar .hamburger{gap:3px;}
+
+/* Notifica delle prenotazioni non ancora visualizzate */
+#menuButton{position:relative;overflow:visible}
+.booking-notification-dot{
+  display:block;
+  width:9px;height:9px;min-width:9px;flex:none;
+  background:#a34e58;border-radius:50%;
+  pointer-events:none;
+}
+.booking-notification-dot[hidden]{display:none!important}
+#menuBookingDot{
+  /* Il centro del pallino coincide con la circonferenza, a 45 gradi. */
+  position:absolute;
+  top:calc(14.6447% - .7px);
+  right:calc(14.6447% - .7px);
+  transform:translate(50%,-50%);
+  width:10px;height:10px;box-shadow:0 0 0 2px var(--card,#fffefa);
+}
+#bookingsMenuLink{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#drawerBookingDot{margin-right:2px}
 </style>
 </head>
 
@@ -1378,6 +1398,7 @@ body{min-height:100dvh;padding-bottom:calc(120px + env(safe-area-inset-bottom,0p
       <span class="hamburger" aria-hidden="true">
         <span></span><span></span><span></span>
       </span>
+      <span class="booking-notification-dot" id="menuBookingDot" hidden aria-hidden="true"></span>
     </button>
 
     <div class="brand">
@@ -1449,7 +1470,7 @@ body{min-height:100dvh;padding-bottom:calc(120px + env(safe-area-inset-bottom,0p
 
       <p class="menu-label" style="margin-top:28px">Il mio account</p>
       <div class="menu-list">
-        <a class="menu-item menu-navigation" href="./mie-prenotazioni.html?tema=donna">Le mie prenotazioni</a>
+        <a class="menu-item menu-navigation" id="bookingsMenuLink" href="./mie-prenotazioni.html?tema=donna">Le mie prenotazioni<span class="booking-notification-dot" id="drawerBookingDot" hidden aria-hidden="true"></span></a>
       </div>
     </aside>
   </div>
@@ -1571,11 +1592,13 @@ body{min-height:100dvh;padding-bottom:calc(120px + env(safe-area-inset-bottom,0p
     */
     showBeautyslotGreeting("");
 
+    let beautyCustomerAuthClient = null;
+
     (async function syncBeautyslotUserName(){
       try{
         const SUPABASE_URL = "https://kfhjydwgjtiyjdkedvrp.supabase.co";
         const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_BueoI4fhTcQCdkaGnrtk9g_A0cJRkh7";
-        const authClient = supabase.createClient(
+        const authClient = beautyCustomerAuthClient = supabase.createClient(
           SUPABASE_URL,
           SUPABASE_PUBLISHABLE_KEY
         );
@@ -2354,6 +2377,78 @@ body{min-height:100dvh;padding-bottom:calc(120px + env(safe-area-inset-bottom,0p
     let activeFilter = "all";
 
     menuButton.addEventListener("click", () => drawerBackdrop.classList.add("open"));
+
+    // Stato della notifica sul server, non nel browser: vale per tutti i dispositivi.
+    const menuBookingDot = document.getElementById("menuBookingDot");
+    const drawerBookingDot = document.getElementById("drawerBookingDot");
+    const bookingsMenuLink = document.getElementById("bookingsMenuLink");
+    const bookingNotificationTheme = "donna";
+    let bookingNotificationCheck = 0;
+    let bookingNotificationUser = null;
+
+    function showBookingNotification(unread){
+      menuBookingDot.hidden = !unread;
+      drawerBookingDot.hidden = !unread;
+      menuButton.setAttribute("aria-label", unread
+        ? "Apri menu, nuove prenotazioni da visualizzare" : "Apri menu");
+      bookingsMenuLink.setAttribute("aria-label", unread
+        ? "Le mie prenotazioni, nuove prenotazioni da visualizzare" : "Le mie prenotazioni");
+    }
+
+    async function refreshBookingNotification(){
+      const check = ++bookingNotificationCheck;
+      const client = beautyCustomerAuthClient;
+      if(!client){
+        showBookingNotification(false);
+        return;
+      }
+
+      try{
+        const {data:authData,error:authError} = await client.auth.getUser();
+        if(check !== bookingNotificationCheck) return;
+        const user = authError ? null : authData?.user;
+        if(!user || user.id !== bookingNotificationUser){
+          bookingNotificationUser = user?.id || null;
+          showBookingNotification(false);
+        }
+        if(!user) return;
+
+        const {data,error} = await client.rpc("beautyslot_ha_prenotazioni_non_lette", {
+          p_tema: bookingNotificationTheme
+        });
+        if(check !== bookingNotificationCheck) return;
+        if(error) throw error;
+        showBookingNotification(data === true);
+      }catch(error){
+        if(check === bookingNotificationCheck){
+          console.warn("Beautyslot: controllo nuove prenotazioni non disponibile.", error);
+        }
+      }
+    }
+
+    window.addEventListener("pageshow", refreshBookingNotification);
+    document.addEventListener("visibilitychange", ()=>{
+      if(document.visibilityState === "visible") refreshBookingNotification();
+    });
+    menuButton.addEventListener("click", refreshBookingNotification);
+    window.addEventListener("focus", refreshBookingNotification);
+    window.setInterval(()=>{
+      if(document.visibilityState === "visible") refreshBookingNotification();
+    },30000);
+
+    if(beautyCustomerAuthClient){
+      beautyCustomerAuthClient.auth.onAuthStateChange((event,session)=>{
+        const id = session?.user?.id || null;
+        if(event === "SIGNED_OUT" || id !== bookingNotificationUser){
+          ++bookingNotificationCheck;
+          bookingNotificationUser = id;
+          showBookingNotification(false);
+          if(id) setTimeout(refreshBookingNotification,0);
+        }
+      });
+    }
+    refreshBookingNotification();
+
     closeMenu.addEventListener("click", () => drawerBackdrop.classList.remove("open"));
 
     drawerBackdrop.addEventListener("click", (event) => {
