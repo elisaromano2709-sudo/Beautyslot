@@ -512,6 +512,177 @@
     @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important}}
 
   </style>
+
+<style id="beautyslot-calendar-restyle">
+/* Beautyslot — restyling calendario cliente: solo presentazione. */
+:root{
+  --bg:#f3f1ed;--bg2:#f3f1ed;--paper:#fdfcf9;--white:#fdfcf9;
+  --primary:#34312d;--accent:#867661;--accent-dark:#34312d;
+  --text:#302d29;--muted:#6d6962;--line:#dcd8cf;--soft:#ece8dd;
+  --holiday-bg:#e5dac6;--holiday-line:#dfd3bf;--holiday-text:#544a3b;
+  --serif:BeautySerif,Georgia,"Times New Roman",serif;
+  --sans:BeautySans,"Helvetica Neue",Arial,sans-serif;
+  --panel-pad:clamp(22px,1.8vw,36px);
+  --panel-radius:clamp(16px,1.3vw,25px);
+  --column-gap:clamp(18px,1.5vw,28px);
+}
+*,*::before,*::after{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{background:var(--bg);color:var(--text);font-family:var(--sans);margin:0;min-height:100%}
+body{padding-bottom:clamp(24px,3vw,60px)}
+/* Header identico alle vetrine dei saloni: freccia geometricamente centrata. */
+.topbar{
+  min-height:clamp(76px,6.45vw,124px);padding:10px 5.6%;background:var(--paper);
+  border-bottom:1px solid var(--line);grid-template-columns:52px minmax(0,1fr) 52px;
+}
+.topbar .back{
+  position:relative;width:44px;height:44px;padding:0;border:1px solid var(--line);
+  border-radius:50%;background:transparent;color:var(--text);font-size:0;
+}
+.topbar .back::before{
+  content:"";position:absolute;left:50%;top:50%;width:24px;height:12px;
+  transform:translate(-50%,-50%);background:currentColor;pointer-events:none;
+  -webkit-clip-path:polygon(0 50%,25% 0,30% 13%,12% 43%,100% 43%,100% 57%,12% 57%,30% 87%,25% 100%);
+  clip-path:polygon(0 50%,25% 0,30% 13%,12% 43%,100% 43%,100% 57%,12% 57%,30% 87%,25% 100%);
+}
+.brand{display:flex;flex-direction:column;justify-content:center;align-items:center;min-width:0;text-align:center}
+.brand-logo{display:none}
+.brand-name,.brand-tag{position:static;width:auto;height:auto;clip:auto;clip-path:none;overflow:visible;white-space:normal;margin:0;padding:0;border:0}
+.brand-name{font-family:var(--serif);font-size:clamp(31px,2.7vw,52px);font-weight:400;line-height:1.04;color:var(--text);letter-spacing:-.7px}
+.brand-tag{margin-top:5px;font-size:clamp(8px,.6vw,11px);letter-spacing:.21em;color:var(--accent);text-transform:uppercase}
+.page{width:min(1668px,87%);max-width:100%;margin:clamp(22px,2.1vw,42px) auto 0}
+.hero{background:none;border:0;border-radius:0;padding:0;margin:0 0 clamp(20px,1.55vw,28px);min-width:0}
+.hero:not(.calendar-locked)::before{
+  content:"Calendario Beautyslot";display:block;font-family:var(--serif);font-size:clamp(32px,3vw,55px);
+  line-height:1.1;letter-spacing:-.6px;color:var(--text);margin-bottom:7px;overflow-wrap:anywhere
+}
+.hero:not(.calendar-locked) .kicker{display:none}
+.hero:not(.calendar-locked) #salonName{font:400 clamp(16px,1.2vw,22px)/1.45 var(--sans);letter-spacing:0;margin:0;color:var(--muted)}
+.hero:not(.calendar-locked) #calendarAccessMessage{position:absolute;width:1px;height:1px;overflow:hidden;padding:0;margin:-1px;clip:rect(0,0,0,0);white-space:nowrap;clip-path:inset(50%);border:0}
+.hero.calendar-locked{background:var(--paper);border:1px solid var(--line);border-radius:var(--panel-radius);padding:var(--panel-pad)}
+.hero.calendar-locked h1{font:400 clamp(31px,3vw,52px)/1.12 var(--serif);margin:11px 0 9px;color:var(--text)}
+.hero.calendar-locked .subtitle{font-size:15px;line-height:1.6}
+.layout{
+  display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);
+  align-items:stretch;gap:var(--column-gap);min-width:0;max-width:100%;
+  overflow:visible;background:none;border:0;border-radius:0;
+}
+.layout[hidden]{display:none!important}
+.main,.side{
+  width:100%;min-width:0;max-width:100%;padding:var(--panel-pad);
+  border:1px solid var(--line);background:var(--paper);
+  border-radius:var(--panel-radius);overflow-wrap:anywhere;
+}
+.section-title{
+  font-family:var(--serif);font-size:clamp(25px,1.95vw,37px);font-weight:400;line-height:1.17;
+  letter-spacing:-.35px;color:var(--text);margin:0 0 clamp(14px,1.25vw,23px);
+}
+.treatment-help{font-size:clamp(14px,1.08vw,20px);line-height:1.5;color:var(--muted);margin:0 0 clamp(16px,1.3vw,24px)}
+.services{display:grid;grid-template-columns:minmax(0,1fr);gap:clamp(9px,.8vw,14px);margin:0 0 clamp(22px,1.75vw,32px);width:100%;min-width:0}
+.service-group{width:100%;min-width:0;border:1px solid var(--line);border-radius:clamp(12px,.95vw,19px);background:var(--paper);overflow:hidden}
+.service-group.open{background:var(--paper);box-shadow:none}
+.service-group-toggle{
+  min-height:clamp(57px,4.1vw,78px);padding:12px clamp(14px,1.3vw,26px);gap:clamp(10px,1vw,20px);
+  color:var(--text);width:100%;min-width:0;display:flex;align-items:center;justify-content:space-between;
+}
+.service-group-title{font-size:clamp(13px,1vw,18px);font-weight:700;letter-spacing:.6px;min-width:0;overflow-wrap:anywhere;line-height:1.35}
+.service-group-info{display:flex;align-items:center;justify-content:flex-end;gap:12px;font-size:clamp(12px,.94vw,17px);color:var(--muted);text-align:right;min-width:0;max-width:58%;overflow-wrap:anywhere}
+.service-group-info>span:first-child{min-width:0;overflow-wrap:anywhere;line-height:1.4}
+.service-group-chevron{width:12px;height:12px;border-right:1.8px solid currentColor;border-bottom:1.8px solid currentColor;flex:0 0 12px;transform:translateY(-3px) rotate(45deg)}
+.service-group.open .service-group-chevron{transform:translateY(3px) rotate(225deg)}
+.service-group-panel,.services.flat{grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px}
+.service-group-panel{background:#f5f2eb;padding:12px;border-top:1px solid var(--line)}
+.service{
+  display:block;position:relative;min-width:0;min-height:clamp(73px,4.7vw,91px);
+  padding:13px 14px 13px 40px;border:1px solid var(--line);border-radius:clamp(10px,.8vw,15px);
+  background:var(--paper);color:var(--text);text-align:left;
+}
+/* Checkbox solo visiva: resta il pulsante e il gestore originale. */
+.service::before{
+  content:"";position:absolute;top:15px;left:13px;width:18px;height:18px;border:1px solid #c9c4bb;border-radius:4px;
+  background:var(--paper);pointer-events:none;
+}
+.service.selected{border-color:var(--primary);background:#e8e4d8;box-shadow:none}
+.service.selected::before{background:var(--primary);border-color:var(--primary)}
+.service-check{position:absolute;top:15px;left:13px;right:auto;width:18px;height:18px;font-size:12px;line-height:1;display:grid;place-items:center;background:transparent;color:white;border-radius:4px;pointer-events:none}
+.service-name{display:block;font-size:clamp(13px,.96vw,18px);font-weight:700;line-height:1.35;padding:0;overflow-wrap:anywhere}
+.service-meta{display:flex;justify-content:space-between;align-items:baseline;gap:7px;flex-wrap:wrap;font-size:clamp(12px,.85vw,15px);line-height:1.35;margin-top:8px;color:var(--muted)}
+.service-meta>span:last-child{font-weight:700;color:var(--text)}
+.compatibility-alert,.slot-warning{
+  border:1px solid var(--holiday-line);background:#f1ece2;color:#554b3c;
+  border-radius:11px;padding:13px 15px;font-size:clamp(12px,.86vw,15px);line-height:1.5;
+}
+.compatibility-alert{margin:-10px 0 22px}
+.month-head{display:grid;grid-template-columns:minmax(0,1fr) 44px 44px;align-items:center;gap:8px;margin:0 0 clamp(13px,1.05vw,20px)}
+.month-label{grid-column:1;grid-row:1;min-width:0;text-align:left;font-family:var(--sans);font-size:clamp(17px,1.27vw,24px);font-weight:700;line-height:1.35;color:var(--text);overflow-wrap:anywhere;text-transform:capitalize}
+.month-nav{
+  grid-row:1;position:relative;display:grid;place-items:center;justify-self:end;width:44px;height:44px;
+  padding:0;border:1px solid var(--line);border-radius:50%;background:var(--paper);color:var(--text);font-size:0;
+}
+#prevMonth{grid-column:2}#nextMonth{grid-column:3}
+.month-nav::before{content:"";position:absolute;width:11px;height:11px;top:50%;left:50%;border-top:2px solid currentColor;border-right:2px solid currentColor;transform:translate(-65%,-50%) rotate(45deg);pointer-events:none}
+#prevMonth::before{transform:translate(-35%,-50%) rotate(-135deg)}
+.month-nav:disabled{opacity:.42;cursor:not-allowed;background:var(--paper)}
+.month-nav:not(:disabled):hover{background:var(--soft);border-color:#b9af9f}
+.calendar-weekdays,.month-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:clamp(4px,.48vw,9px);min-width:0;width:100%}
+.calendar-weekdays{font-size:clamp(10px,.73vw,13px);letter-spacing:0;font-weight:700;line-height:1.2;color:var(--muted);margin:0 0 10px}
+.day{
+  width:100%;min-width:0;aspect-ratio:auto;height:auto;min-height:clamp(41px,2.8vw,54px);
+  padding:6px 2px;border:1px solid var(--line);border-radius:clamp(8px,.65vw,12px);background:var(--paper);color:var(--text);
+  gap:3px;box-shadow:none;
+}
+.day .num{font-family:var(--sans);font-size:clamp(14px,.98vw,18px);font-weight:700;line-height:1.15}
+.day.disabled:not(.holiday):not(.other-month){opacity:1;background:#ede9e0;border-color:#ede9e0;color:#a49e94;text-decoration:none}
+.day.other-month{background:transparent;border-color:transparent;opacity:1}
+.day.today{box-shadow:inset 0 0 0 1px var(--accent)}
+.day.selected,.day.selected:not(:disabled):hover{background:var(--primary);border-color:var(--primary);color:white;box-shadow:none}
+.day.holiday,.day.holiday.today{background:var(--holiday-bg);border-color:var(--holiday-line);color:var(--text);gap:3px;opacity:1;box-shadow:none}
+.day .holiday-label{font-size:clamp(9px,.72vw,12px);line-height:1.1;font-weight:400;color:var(--holiday-text);overflow-wrap:anywhere;max-width:100%}
+.times-wrap{margin-top:clamp(24px,1.7vw,32px)}
+.times{grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(7px,.65vw,12px);width:100%;min-width:0}
+.time{width:100%;min-width:0;min-height:clamp(40px,2.6vw,49px);padding:7px 4px;font-size:clamp(13px,.91vw,17px);font-weight:700;line-height:1.2;border:1px solid var(--line);border-radius:clamp(9px,.8vw,15px);background:var(--paper);color:var(--text)}
+.time.selected,.time.selected:hover{color:white;background:var(--primary);border-color:var(--primary)}
+.time.busy,.time.busy:hover{opacity:1;color:#a19b90;background:#ede9e0;border-color:var(--line);text-decoration:line-through;cursor:not-allowed}
+.empty{font-size:clamp(13px,.92vw,16px);line-height:1.5;padding:20px 14px;background:#f8f6f1;border-radius:12px;color:var(--muted)}
+/* Il prezzo e la durata restano quelli già calcolati dal JavaScript originale. */
+.side .section-title{margin-bottom:clamp(24px,1.7vw,32px)}
+.summary{display:grid;gap:clamp(14px,1.1vw,20px);min-width:0}
+.summary-row,.summary-row:last-child{min-width:0;padding:0 0 clamp(12px,1vw,19px);border-bottom:1px solid var(--line)}
+.summary-label,.booking-name-label{font-size:clamp(11px,.82vw,15px);font-weight:700;line-height:1.4;letter-spacing:.25px;color:var(--accent);margin-bottom:8px}
+.summary-value{font-size:clamp(15px,1.1vw,20px);line-height:1.45;font-weight:700;overflow-wrap:anywhere;color:var(--text);min-width:0}
+#sumService strong{color:var(--muted);font-size:clamp(13px,.9vw,16px);font-weight:700;line-height:1.55}
+.booking-name-field{margin-top:clamp(17px,1.3vw,24px);min-width:0}
+.booking-name-input{width:100%!important;max-width:100%!important;min-width:0!important;margin:0;min-height:clamp(50px,3.55vw,66px);border-radius:clamp(10px,.9vw,16px);font-size:clamp(16px,1.1vw,20px);padding:12px 15px;background:var(--paper)}
+.book,.calendar-return{min-height:clamp(51px,3.8vw,70px);border-radius:clamp(10px,.9vw,16px);font-size:clamp(14px,1vw,19px);font-weight:700;letter-spacing:0;text-transform:none;padding:12px 15px;background:var(--primary);color:white}
+.book{margin-top:clamp(23px,2.25vw,42px)}
+.book:disabled{background:#ded9cf;color:#746e64;opacity:1;cursor:not-allowed}
+.book:not(:disabled):hover,.calendar-return:hover{background:#514b43}
+.notice{font-size:clamp(12px,.87vw,16px);line-height:1.55;color:var(--muted);margin-top:clamp(16px,1.4vw,25px);text-align:left}
+.confirmation{border-radius:12px;background:var(--soft);line-height:1.5}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media(max-width:1100px){.page{width:calc(100% - 44px)}:root{--panel-pad:22px}.layout{grid-template-columns:minmax(0,1.65fr) minmax(0,1fr)}}
+@media(max-width:860px){.layout{grid-template-columns:minmax(0,1fr);gap:16px}.page{width:calc(100% - 32px)}.main,.side{padding:22px}.times{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:650px){
+  .topbar{min-height:76px;padding:8px 12px;grid-template-columns:44px minmax(0,1fr) 44px}
+  .topbar .back{width:44px;height:44px}
+  .page{width:calc(100% - 24px);margin-top:17px}
+  .hero{margin-bottom:16px}.hero:not(.calendar-locked)::before{font-size:32px}
+  .main,.side{padding:19px 15px;border-radius:16px}
+  .section-title{font-size:26px;margin-bottom:13px}.treatment-help{font-size:14px}
+  .service-group-toggle{min-height:56px;padding:11px 13px;gap:8px}.service-group-title{font-size:13px}
+  .service-group-info{font-size:12px;gap:9px}.service-group-chevron{flex-basis:10px;width:10px;height:10px}
+  .service-group-panel,.services.flat{grid-template-columns:minmax(0,1fr)}
+  .month-head{grid-template-columns:minmax(0,1fr) 40px 40px;gap:6px}.month-nav{width:40px;height:40px}
+  .calendar-weekdays,.month-grid{gap:4px}.calendar-weekdays{font-size:10px;margin-bottom:7px}
+  .day{min-height:43px;padding:5px 1px;border-radius:8px}.day .num{font-size:14px}.day .holiday-label{font-size:8px}
+  .times{grid-template-columns:repeat(3,minmax(0,1fr))}.time{min-height:43px}
+  .summary-label,.booking-name-label{font-size:11px}.summary-value{font-size:16px}
+  .side .section-title{margin-bottom:20px}
+}
+@media(max-width:350px){.main,.side{padding:17px 11px}.calendar-weekdays,.month-grid{gap:3px}.day{min-height:40px}.day .num{font-size:13px}.day .holiday-label{font-size:7px}.times{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;scroll-behavior:auto!important}}
+
+</style>
 </head>
 <body>
   <header class="topbar">
