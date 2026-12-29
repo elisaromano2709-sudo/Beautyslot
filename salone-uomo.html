@@ -878,6 +878,12 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--rose);outline-offse
 }
 
 </style>
+<style>
+/* Navigazione ciclica e inquadratura identica al ritaglio 16:10. */
+.salon-booking .work-gallery{scroll-behavior:auto}
+.salon-booking .work-gallery .work-gallery-item{border:0;box-shadow:inset 0 0 0 1px var(--line);aspect-ratio:16/10}
+.salon-booking .work-gallery .work-gallery-item:hover img{transform:none}
+</style>
 </head>
 
 <body>
@@ -1654,21 +1660,18 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--rose);outline-offse
     });
 
     function scrollWorkGallery(direction){
-      const gallery =
-        document.getElementById("workGallery");
-
-      if(!gallery){
-        return;
-      }
-
-      const width=gallery.clientWidth;
-      if(!width) return;
-      const index=Math.max(0,Math.min(gallery.children.length-1,
-        Math.round(gallery.scrollLeft/width)+direction));
-      gallery.scrollTo({
-        left:index*width,
-        behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"
-      });
+      const gallery=document.getElementById("workGallery");
+      if(!gallery||gallery.children.length<2||!gallery.clientWidth)return;
+      const slides=Array.from(gallery.children);
+      // Identifica la foto visibile anche dopo uno swipe manuale.
+      const current=slides.reduce((best,slide,i)=>{
+        const offset=slide.offsetLeft-slides[0].offsetLeft;
+        const bestOffset=slides[best].offsetLeft-slides[0].offsetLeft;
+        return Math.abs(offset-gallery.scrollLeft)<Math.abs(bestOffset-gallery.scrollLeft)?i:best;
+      },0);
+      const next=(current+direction+slides.length)%slides.length;
+      // Scorrimento immediato per rispettare anche clic ripetuti rapidamente.
+      gallery.scrollTo({left:slides[next].offsetLeft-slides[0].offsetLeft,behavior:"auto"});
     }
 
     document

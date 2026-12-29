@@ -978,6 +978,37 @@ input:not([type=checkbox]):not([type=radio]):focus,select:focus,textarea:focus{
 .upload-grid .gallery-preview-arrow svg{display:block;width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
 
 </style>
+<style>
+/* Editor di ritaglio delle foto dei lavori – stessa proporzione 16:10 della vetrina. */
+#beautyCropDialog {
+  box-sizing:border-box;width:min(94vw,620px);max-width:620px;max-height:92dvh;
+  overflow:auto;margin:auto;padding:clamp(18px,3vw,30px);
+  border:1px solid #d5d0c7;border-radius:20px;background:#fcfbf8;color:#302e29;
+  font:15px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  box-shadow:0 20px 70px #302e2933;
+}
+#beautyCropDialog::backdrop{background:rgba(38,35,30,.55)}
+#beautyCropDialog h2{font:400 clamp(25px,4vw,32px)/1.2 var(--serif,Georgia,serif);margin:0 0 7px;color:#302e29}
+#beautyCropDialog p{margin:0 0 14px;color:#706b63;font-size:14px}
+#beautyCropDialog .bc-frame{position:relative;width:100%;aspect-ratio:16/10;overflow:hidden;border-radius:12px;background:#e8e3d8;isolation:isolate}
+#beautyCropDialog canvas{display:block;width:100%;height:100%;cursor:grab;touch-action:none;outline-offset:-3px}
+#beautyCropDialog canvas:active{cursor:grabbing}
+#beautyCropDialog .bc-grid{position:absolute;inset:0;pointer-events:none;border:1px solid #ffffffb3;
+  background:linear-gradient(to right,transparent calc(33.333% - .5px),#ffffffc0 33.333%,transparent calc(33.333% + .5px),transparent calc(66.667% - .5px),#ffffffc0 66.667%,transparent calc(66.667% + .5px)),
+  linear-gradient(to bottom,transparent calc(33.333% - .5px),#ffffffc0 33.333%,transparent calc(33.333% + .5px),transparent calc(66.667% - .5px),#ffffffc0 66.667%,transparent calc(66.667% + .5px));}
+#beautyCropDialog .bc-controls{display:flex;align-items:center;gap:12px;margin:17px 0}
+#beautyCropDialog .bc-controls label{font-weight:600;white-space:nowrap;margin:0}
+#beautyCropDialog input[type=range]{appearance:auto;accent-color:#514b43;min-width:0;width:100%;padding:0;border:0;background:transparent;flex:1}
+#beautyCropDialog .bc-actions{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+#beautyCropDialog button{font:600 14px/1.2 system-ui,sans-serif;cursor:pointer;padding:12px 16px;min-height:42px;border:1px solid #d5d0c7;background:#fcfbf8;border-radius:10px;color:#302e29}
+#beautyCropDialog #bcReset{padding:9px 10px;min-height:36px;font-size:12px;white-space:nowrap}
+#beautyCropDialog #bcSave{background:#302e29;color:#fff;border-color:#302e29}
+#beautyCropDialog button:disabled{opacity:.55;cursor:wait}
+#beautyCropDialog button:focus-visible,#beautyCropDialog input:focus-visible{outline:2px solid #867661;outline-offset:3px}
+#beautyCropDialog #bcError{font-size:13px;color:#9b4b4e;margin:0 0 10px}
+#beautyCropDialog #bcError:empty{display:none}
+@media(max-height:500px) and (orientation:landscape){#beautyCropDialog{max-width:450px}}
+</style>
 </head>
 <body>
 <main class="page">
@@ -1163,6 +1194,139 @@ input:not([type=checkbox]):not([type=radio]):focus,select:focus,textarea:focus{
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<dialog id="beautyCropDialog" aria-labelledby="bcTitle" aria-describedby="bcInstructions">
+  <h2 id="bcTitle">Inquadra la foto</h2>
+  <p id="bcInstructions">Trascina la foto dentro la griglia e usa lo zoom per scegliere cosa mostrare nella vetrina.</p>
+  <div class="bc-frame">
+    <canvas id="bcCanvas" width="1600" height="1000" tabindex="0" aria-label="Foto da ritagliare. Trascina oppure usa le frecce della tastiera."></canvas>
+    <div class="bc-grid" aria-hidden="true"></div>
+  </div>
+  <div class="bc-controls"><label for="bcZoom">Zoom</label><input id="bcZoom" type="range" min="1" max="4" step="0.01" value="1"><button type="button" id="bcReset">Ripristina</button></div>
+  <p id="bcError" role="alert"></p>
+  <div class="bc-actions"><button type="button" id="bcCancel">Annulla</button><button type="button" id="bcSave">Salva ritaglio</button></div>
+</dialog>
+
+<script>
+/* Crop locale: la griglia è solo visiva; il File salvato contiene esattamente il ritaglio. */
+const BeautyPhotoCrop = (() => {
+  const dialog=document.getElementById("beautyCropDialog");
+  const canvas=document.getElementById("bcCanvas");
+  const ctx=canvas.getContext("2d");
+  const zoomInput=document.getElementById("bcZoom");
+  const saveBtn=document.getElementById("bcSave");
+  const cancelBtn=document.getElementById("bcCancel");
+  const resetBtn=document.getElementById("bcReset");
+  const errorEl=document.getElementById("bcError");
+  const W=canvas.width,H=canvas.height;
+  let img=null,original=null,base=1,zoom=1,x=0,y=0,resolveCrop=null,drag=null,saving=false,sourceUrl="";
+  const clamp=(n,min,max)=>Math.min(max,Math.max(min,n));
+  function constrain(){
+    const s=base*zoom;
+    x=clamp(x,Math.min(0,W-img.naturalWidth*s),0);
+    y=clamp(y,Math.min(0,H-img.naturalHeight*s),0);
+  }
+  function draw(){
+    if(!img)return;
+    constrain();
+    ctx.clearRect(0,0,W,H);
+    ctx.fillStyle="#ffffff";
+    ctx.fillRect(0,0,W,H);
+    ctx.imageSmoothingEnabled=true;
+    ctx.imageSmoothingQuality="high";
+    const s=base*zoom;
+    ctx.drawImage(img,x,y,img.naturalWidth*s,img.naturalHeight*s);
+  }
+  function reset(){
+    if(!img)return;
+    zoom=1;zoomInput.value="1";
+    x=(W-img.naturalWidth*base)/2;
+    y=(H-img.naturalHeight*base)/2;
+    draw();
+  }
+  function changeZoom(value){
+    if(!img)return;
+    const next=clamp(value,1,4),old=base*zoom;
+    const srcX=(W/2-x)/old,srcY=(H/2-y)/old;
+    zoom=next;zoomInput.value=String(next);
+    x=W/2-srcX*base*zoom;y=H/2-srcY*base*zoom;draw();
+  }
+  function close(result){
+    if(!resolveCrop)return;
+    const done=resolveCrop;resolveCrop=null;
+    if(dialog.open)dialog.close();
+    if(sourceUrl)URL.revokeObjectURL(sourceUrl);
+    img=null;original=null;drag=null;sourceUrl="";saving=false;
+    saveBtn.disabled=cancelBtn.disabled=false;
+    done(result);
+  }
+  resetBtn.addEventListener("click",reset);
+  zoomInput.addEventListener("input",()=>changeZoom(Number(zoomInput.value)));
+  canvas.addEventListener("pointerdown",e=>{
+    if(!img||saving||drag||(e.pointerType==="mouse"&&e.button!==0))return;
+    e.preventDefault();canvas.focus({preventScroll:true});
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY};
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener("pointermove",e=>{
+    if(!drag||drag.id!==e.pointerId||saving)return;
+    const r=canvas.getBoundingClientRect();
+    if(!r.width||!r.height)return;
+    x+=(e.clientX-drag.x)*W/r.width;
+    y+=(e.clientY-drag.y)*H/r.height;
+    drag.x=e.clientX;drag.y=e.clientY;draw();
+  });
+  function stopDrag(e){if(drag&&drag.id===e.pointerId)drag=null;}
+  canvas.addEventListener("pointerup",stopDrag);
+  canvas.addEventListener("pointercancel",stopDrag);
+  canvas.addEventListener("lostpointercapture",stopDrag);
+  canvas.addEventListener("keydown",e=>{
+    if(!img||saving)return;
+    const delta=e.shiftKey?60:16;
+    const shifts={ArrowLeft:[-delta,0],ArrowRight:[delta,0],ArrowUp:[0,-delta],ArrowDown:[0,delta]};
+    if(shifts[e.key]){e.preventDefault();x+=shifts[e.key][0];y+=shifts[e.key][1];draw();}
+  });
+  canvas.addEventListener("wheel",e=>{if(!img||saving)return;e.preventDefault();changeZoom(zoom+(e.deltaY<0?.08:-.08));},{passive:false});
+  cancelBtn.addEventListener("click",()=>{if(!saving)close(null);});
+  dialog.addEventListener("cancel",e=>{e.preventDefault();if(!saving)close(null);});
+  saveBtn.addEventListener("click",async()=>{
+    if(!img||saving)return;
+    saving=true;saveBtn.disabled=cancelBtn.disabled=true;errorEl.textContent="";
+    try{
+      // JPEG ad alta qualità; compressione aggiuntiva solo se necessaria.
+      let blob=null;
+      for(const q of [.94,.87,.78,.65]){
+        blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",q));
+        if(blob&&blob.size<=5*1024*1024)break;
+      }
+      if(!blob||blob.size>5*1024*1024)throw new Error("Impossibile salvare la foto entro 5 MB.");
+      const name=(original.name.replace(/\.[^.]+$/,"")||"foto")+"-ritaglio.jpg";
+      close(new File([blob],name,{type:"image/jpeg",lastModified:original.lastModified}));
+    }catch(error){
+      errorEl.textContent=error.message||"Ritaglio non riuscito. Riprova.";
+      saving=false;saveBtn.disabled=cancelBtn.disabled=false;
+    }
+  });
+  return {async open(file,position=1,total=1){
+    if(resolveCrop||sourceUrl)throw new Error("Completa prima il ritaglio aperto.");
+    const url=URL.createObjectURL(file);sourceUrl=url;
+    try{
+      const image=new Image();
+      await new Promise((resolve,reject)=>{
+        image.onload=resolve;image.onerror=()=>reject(new Error("Impossibile aprire questa immagine."));
+        image.src=url;
+      });
+      if(!image.naturalWidth||!image.naturalHeight)throw new Error("Immagine non valida.");
+      img=image;original=file;base=Math.max(W/img.naturalWidth,H/img.naturalHeight);
+      document.getElementById("bcTitle").textContent=total>1?"Inquadra la foto "+position+" di "+total:"Inquadra la foto";
+      errorEl.textContent="";reset();dialog.showModal();
+      return await new Promise(resolve=>{resolveCrop=resolve;});
+    }catch(error){
+      URL.revokeObjectURL(url);sourceUrl="";img=null;original=null;
+      throw error;
+    }
+  }};
+})();
+</script>
 <script>
 const PREVIEW_MODE = false;
 const EDIT_MODE =
@@ -2077,15 +2241,22 @@ function syncGalleryPreview(){
   galleryPreviewIndex=Math.max(0,Math.min(galleryPreviewIndex,slides.length-1));
   slides.forEach((slide,index)=>{slide.hidden=index!==galleryPreviewIndex;});
   galleryPreviewPrev.hidden=galleryPreviewNext.hidden=slides.length<2;
-  galleryPreviewPrev.disabled=galleryPreviewIndex===0;
-  galleryPreviewNext.disabled=galleryPreviewIndex>=slides.length-1;
+  galleryPreviewPrev.disabled=galleryPreviewNext.disabled=slides.length<2;
 }
-galleryPreviewPrev.addEventListener("click",()=>{galleryPreviewIndex--;syncGalleryPreview();});
-galleryPreviewNext.addEventListener("click",()=>{galleryPreviewIndex++;syncGalleryPreview();});
+galleryPreviewPrev.addEventListener("click",()=>{
+  const count=galleryPreview.children.length;
+  if(count>1){galleryPreviewIndex=(galleryPreviewIndex+(-1)+count)%count;syncGalleryPreview();}
+});
+galleryPreviewNext.addEventListener("click",()=>{
+  const count=galleryPreview.children.length;
+  if(count>1){galleryPreviewIndex=(galleryPreviewIndex+(1)+count)%count;syncGalleryPreview();}
+});
 
 
+const originalGalleryKeys=new WeakMap();
+let galleryCropBusy=false;
 function fileKey(file){
-  return [
+  return originalGalleryKeys.get(file) || [
     file.name,
     file.size,
     file.lastModified
@@ -2216,49 +2387,49 @@ removeLogoButton.addEventListener("click",()=>{
   msg("");
 });
 
-galleryInput.addEventListener("change",event=>{
+galleryInput.addEventListener("change",async event=>{
   const incoming=[...event.target.files];
-
+  event.target.value="";
+  if(!incoming.length||galleryCropBusy)return;
+  galleryCropBusy=true;
+  const previousDisabled=publishButton.disabled;
+  publishButton.disabled=true;
   try{
     incoming.forEach(validateImage);
-
-    const existingKeys=new Set(
-      selectedGalleryFiles.map(fileKey)
-    );
-
-    const uniqueIncoming=incoming.filter(
-      file=>!existingKeys.has(fileKey(file))
-    );
-
-    const alreadyPresent =
-      existingGalleryUrls.length + selectedGalleryFiles.length;
-
-    if(alreadyPresent + uniqueIncoming.length > 5){
-      throw new Error(
-        `Puoi caricare al massimo 5 fotografie. Ne hai già ${alreadyPresent}.`
-      );
+    const existingKeys=new Set(selectedGalleryFiles.map(fileKey));
+    const uniqueIncoming=incoming.filter(file=>{
+      const key=fileKey(file);
+      if(existingKeys.has(key))return false;
+      existingKeys.add(key);return true;
+    });
+    const alreadyPresent=existingGalleryUrls.length+selectedGalleryFiles.length;
+    if(alreadyPresent+uniqueIncoming.length>5){
+      throw new Error(`Puoi caricare al massimo 5 fotografie. Ne hai già ${alreadyPresent}.`);
     }
-
-    selectedGalleryFiles=[
-      ...selectedGalleryFiles,
-      ...uniqueIncoming
-    ];
-
-    renderGalleryPreview();
     msg("");
+    for(let i=0;i<uniqueIncoming.length;i++){
+      const file=uniqueIncoming[i];
+      const cropped=await BeautyPhotoCrop.open(file,i+1,uniqueIncoming.length);
+      if(!cropped)continue;
+      originalGalleryKeys.set(cropped,fileKey(file));
+      selectedGalleryFiles.push(cropped);
+      galleryPreviewIndex=existingGalleryUrls.length+selectedGalleryFiles.length-1;
+      renderGalleryPreview();
+    }
   }catch(error){
     msg(error.message,"error");
   }finally{
-    // Così puoi aggiungere una o più foto in una seconda selezione,
-    // mantenendo quelle già scelte.
-    event.target.value="";
+    galleryCropBusy=false;
+    publishButton.disabled=previousDisabled;
   }
 });
 
 updateGalleryHelp();
 
 form.onsubmit=async e=>{
-  e.preventDefault();msg("");
+  e.preventDefault();
+  if(galleryCropBusy)return;
+  msg("");
   if(!form.checkValidity()){form.reportValidity();return}
   const categories=getCategories();
   if(!categories.length){msg("Seleziona almeno una categoria.","error");return}
