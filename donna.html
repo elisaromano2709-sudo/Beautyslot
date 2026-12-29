@@ -1389,6 +1389,205 @@ body{min-height:100dvh;padding-bottom:calc(120px + env(safe-area-inset-bottom,0p
 #bookingsMenuLink{display:flex;align-items:center;justify-content:space-between;gap:12px}
 #drawerBookingDot{margin-right:2px}
 </style>
+<style>
+/* Schermata mappa Beautyslot — restyling circoscritto al pannello mappa. */
+.map-modal{
+  --map-bg:#f3f1ed;--map-paper:#fdfcf9;--map-line:#dcd8cf;
+  --map-ink:#302d29;--map-muted:#6d6962;--map-accent:#867661;
+  --map-serif:BeautySerif,Georgia,"Times New Roman",serif;
+  --map-sans:BeautySans,"Helvetica Neue",Arial,sans-serif;
+  padding:0;background:var(--map-bg);
+}
+.map-modal .map-shell{
+  width:100%;height:100%;height:100dvh;max-width:none;max-height:none;min-height:0;
+  display:flex;flex-direction:column;overflow:auto;overscroll-behavior:contain;
+  border:0;border-radius:0;background:var(--map-bg);box-shadow:none;
+  transform:none;transition:none;color:var(--map-ink);
+}
+.map-modal .map-header{
+  flex:0 0 auto;min-height:clamp(74px,6.45vw,124px);padding:10px 5.6%;
+  display:grid;grid-template-columns:52px minmax(0,1fr) 52px;align-items:center;
+  border-bottom:1px solid var(--map-line);background:var(--map-paper);
+}
+.map-modal .map-close,.map-modal .map-profile{
+  width:clamp(39px,2.95vw,56px);height:clamp(39px,2.95vw,56px);
+  display:grid;place-items:center;padding:0;flex:none;
+  border:1px solid var(--map-line);border-radius:50%;background:var(--map-paper);
+  color:var(--map-ink);text-decoration:none;cursor:pointer;
+}
+.map-modal .map-profile{justify-self:end}
+.map-modal .map-close svg,.map-modal .map-profile svg{
+  width:53%;height:53%;display:block;fill:none;stroke:currentColor;stroke-width:1.55;
+  stroke-linecap:round;stroke-linejoin:round;
+}
+.map-modal .map-brand{text-align:center;min-width:0}
+.map-modal .map-brand-name{
+  display:block;font:400 clamp(29px,2.7vw,52px)/1.04 var(--map-serif);letter-spacing:-.7px;
+}
+.map-modal .map-brand-tag{
+  display:block;margin-top:5px;font:700 clamp(7px,.6vw,11px)/1.2 var(--map-sans);
+  letter-spacing:.2em;text-transform:uppercase;color:var(--map-accent);
+}
+.map-modal .map-main{
+  flex:0 0 auto;width:min(1668px,86.8%);max-width:100%;
+  margin:clamp(22px,2.15vw,42px) auto clamp(26px,3vw,54px);
+  min-width:0;
+}
+.map-modal .map-head{display:block;background:none;border:0;padding:0;margin:0 0 clamp(12px,.95vw,18px)}
+.map-modal .map-kicker{
+  font:700 clamp(10px,.8vw,15px)/1.3 var(--map-sans);color:var(--map-accent);
+  letter-spacing:0;text-transform:uppercase;margin-bottom:clamp(7px,.65vw,12px);
+}
+.map-modal .map-title-wrap h4{
+  font:400 clamp(31px,2.8vw,54px)/1.12 var(--map-serif);letter-spacing:-.45px;
+  color:var(--map-ink);margin:0;
+}
+.map-modal .map-title-wrap p{
+  margin:7px 0 0;font:400 clamp(13px,1.08vw,21px)/1.45 var(--map-sans);
+  color:var(--map-muted);
+}
+.map-modal .map-tools{
+  display:flex;gap:8px;align-items:center;overflow-x:auto;scrollbar-width:thin;
+  padding:0 0 4px;margin:0 0 clamp(10px,1vw,18px);
+  background:none;border:0;
+}
+.map-modal .map-tools::-webkit-scrollbar{display:block;height:4px}
+.map-modal .map-chip,.map-modal .locate-btn{
+  margin:0;padding:0 clamp(11px,.95vw,18px);min-height:clamp(33px,2.5vw,47px);
+  border:1px solid var(--map-line);border-radius:clamp(8px,.8vw,15px);
+  background:var(--map-paper);color:var(--map-ink);
+  font:700 clamp(11px,.87vw,16px)/1.25 var(--map-sans);
+  white-space:nowrap;cursor:pointer;
+}
+.map-modal .map-chip.active{background:#34312d;color:#fff;border-color:#34312d}
+.map-modal .map-chip:not(.active):hover,.map-modal .locate-btn:hover{background:#ebe7de;border-color:#c8bfb2}
+.map-modal .map-canvas-wrap{
+  position:relative;display:grid;grid-template-columns:minmax(0,1.8fr) minmax(0,1fr);
+  gap:clamp(14px,1.35vw,27px);width:100%;height:clamp(400px,min(43.4vw,calc(100dvh - 248px)),835px);
+  min-height:0;background:none;overflow:visible;
+}
+.map-modal .map-mapbox{
+  position:relative;height:100%;min-width:0;min-height:0;border:1px solid var(--map-line);
+  border-radius:clamp(13px,1.3vw,25px);overflow:hidden;background:#e8e7de;isolation:isolate;
+}
+.map-modal #beautyslotMap{height:100%;width:100%;min-height:0;z-index:0;background:#e8e7de}
+.map-modal .leaflet-tile-pane{filter:saturate(.55)}
+.map-modal .locate-btn{
+  position:absolute;z-index:1100;top:clamp(12px,1.3vw,24px);left:clamp(12px,1.3vw,24px);
+  min-height:clamp(35px,2.65vw,51px);box-shadow:none;
+}
+.map-modal .map-status{
+  z-index:1100;bottom:clamp(10px,1vw,18px);left:clamp(10px,1vw,18px);top:auto;
+  transform:none;max-width:calc(100% - 76px);width:max-content;
+  border:1px solid var(--map-line);border-radius:9px;box-shadow:none;
+  background:rgba(253,252,249,.95);color:var(--map-muted);
+  font:400 clamp(11px,.8vw,15px)/1.4 var(--map-sans);text-align:left;
+}
+.map-modal .map-status:empty{display:none}
+.map-modal .area-result{
+  position:static;display:flex;flex-direction:column;width:100%;min-width:0;max-width:100%;max-height:none;
+  min-height:0;height:100%;overflow:auto;overscroll-behavior:contain;
+  padding:clamp(16px,1.65vw,32px);border:1px solid var(--map-line);
+  border-radius:clamp(13px,1.3vw,25px);background:var(--map-paper);box-shadow:none;z-index:auto;
+}
+.map-modal .area-result.open{display:flex}
+.map-modal .area-result h5{
+  font:400 clamp(24px,1.95vw,37px)/1.18 var(--map-serif);
+  margin:0 0 6px;color:var(--map-ink);overflow-wrap:anywhere;
+}
+.map-modal .area-total{font:400 clamp(12px,.95vw,18px)/1.45 var(--map-sans);color:var(--map-muted);margin:0 0 clamp(12px,1.3vw,24px)}
+.map-modal .area-breakdown{gap:6px;margin:0 0 12px}
+.map-modal .area-breakdown:empty{display:none}
+.map-modal .area-pill{background:#eeebe2;color:#62594c}
+.map-modal .area-list{display:flex;flex-direction:column;align-items:stretch;gap:clamp(14px,1.25vw,24px);width:100%;min-width:0}
+.map-modal .area-business{
+  display:flex;flex-direction:column;align-items:stretch;min-width:0;
+  border:0;padding:0;margin:0;color:var(--map-ink);
+}
+.map-modal .map-salon-image{
+  position:relative;display:grid;place-items:center;width:100%;height:auto;
+  aspect-ratio:3.3/1;min-height:76px;border-radius:clamp(9px,.8vw,15px);
+  overflow:hidden;background:linear-gradient(125deg,#e7e1d5,#f0ede5);
+}
+.map-modal .map-salon-image img{
+  position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover;
+}
+.map-modal .map-salon-initials{
+  display:grid;place-items:center;width:clamp(45px,4vw,76px);height:clamp(45px,4vw,76px);
+  border:1px solid #d6cfc2;border-radius:50%;background:var(--map-paper);
+  color:#514b43;font:400 clamp(20px,1.5vw,28px)/1 var(--map-serif);
+}
+.map-modal .map-salon-name{
+  font:400 clamp(21px,1.8vw,33px)/1.18 var(--map-serif);
+  color:var(--map-ink);margin:clamp(7px,.65vw,12px) 0 0;overflow-wrap:anywhere;
+}
+.map-modal .map-salon-category{
+  font:400 clamp(11px,.85vw,16px)/1.4 var(--map-sans);color:var(--map-muted);margin:3px 0 0;overflow-wrap:anywhere;
+}
+.map-modal .map-salon-link,.map-modal .map-discover-salon{
+  align-self:flex-end;display:flex;align-items:center;justify-content:center;
+  min-height:clamp(34px,2.35vw,45px);width:min(100%,clamp(128px,10.4vw,200px));
+  padding:7px 10px;margin:clamp(8px,.7vw,13px) 0 0;
+  border:1px solid var(--map-line);border-radius:clamp(9px,.85vw,16px);
+  background:var(--map-paper);color:var(--map-ink);text-decoration:none;text-transform:none;
+  font:700 clamp(11px,.82vw,15px)/1.3 var(--map-sans);letter-spacing:0;text-align:center;
+}
+.map-modal .map-salon-link:hover,.map-modal .map-discover-salon:hover{background:#eeeae2;border-color:#c6baaa}
+.map-modal .area-empty{font:400 clamp(13px,1vw,18px)/1.5 var(--map-sans);color:var(--map-muted)}
+.map-modal .beautyslot-marker{
+  display:grid;place-items:center;width:34px;height:34px;background:#34312d;
+  color:white;border:1px solid rgba(255,255,255,.92);border-radius:50%;box-shadow:0 2px 6px rgba(48,45,41,.12);
+}
+.map-modal .beautyslot-marker svg{display:block;width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
+.map-modal .user-marker{background:#fff;border:4px solid #867661}
+.map-modal .beautyslot-draw-control{margin:12px 12px 0 0;gap:6px}
+.map-modal .beautyslot-draw-btn,.map-modal .leaflet-bar a{
+  border-radius:8px;border-color:var(--map-line);box-shadow:none;background:var(--map-paper)
+}
+.map-modal .leaflet-bar{border:0;box-shadow:none}
+.map-modal .leaflet-popup-content-wrapper,.map-modal .leaflet-popup-tip{background:var(--map-paper)}
+.map-modal .leaflet-popup-content-wrapper{border:1px solid var(--map-line);box-shadow:0 3px 16px rgba(48,45,41,.13)}
+.map-modal .leaflet-popup-content{margin:14px}
+.map-modal .map-salon-popup strong{font:400 20px/1.2 var(--map-serif);color:var(--map-ink)}
+.map-modal .map-salon-popup span,.map-modal .map-salon-popup small{color:var(--map-muted)}
+.map-modal .leaflet-control-attribution{font-size:10px}
+@media(max-width:850px){
+  .map-modal .map-main{width:calc(100% - 34px);margin-top:24px}
+  .map-modal .map-header{min-height:76px;padding:10px 18px;grid-template-columns:44px minmax(0,1fr) 44px}
+  .map-modal .map-canvas-wrap{grid-template-columns:minmax(0,1fr);height:auto;gap:16px}
+  .map-modal .map-mapbox{height:clamp(310px,55vh,530px);height:clamp(310px,55dvh,530px)}
+  .map-modal .area-result{height:auto;max-height:none;overflow:visible;padding:18px}
+  .map-modal .map-salon-image{aspect-ratio:3.2/1}
+  .map-modal .map-tools{padding-bottom:6px}
+  .map-modal .map-title-wrap h4{font-size:33px}
+  .map-modal .map-chip,.map-modal .locate-btn{min-height:38px}
+  .map-modal .area-list{gap:17px}
+}
+@media(max-width:360px){.map-modal .map-main{width:calc(100% - 24px)}.map-modal .map-brand-name{font-size:27px}}
+
+</style>
+<style>
+
+/* Vetrina: messaggio per ricerca senza risultati. */
+.search-empty[hidden]{display:none!important}
+.search-empty{
+  width:100%;margin:12px 0 0;padding:clamp(28px,3vw,54px) clamp(18px,3vw,52px);
+  border:1px solid var(--line,#dcd8cf);border-radius:18px;background:var(--card,#fdfcf9);
+  text-align:center;color:var(--text);min-width:0;
+}
+.search-empty h3{
+  font-family:BeautySerif,Georgia,"Times New Roman",serif;font-weight:400;
+  font-size:clamp(24px,2.1vw,36px);line-height:1.24;margin:0 auto 10px;
+  max-width:860px;overflow-wrap:anywhere;
+}
+.search-empty p{
+  font-family:BeautySans,"Helvetica Neue",Arial,sans-serif;
+  color:var(--muted);font-size:clamp(13px,1.1vw,18px);line-height:1.55;
+  margin:0 auto;max-width:680px;overflow-wrap:anywhere;
+}
+@media(max-width:600px){.search-empty{padding:30px 16px;border-radius:15px}.search-empty h3{font-size:24px}}
+
+</style>
 </head>
 
 <body>
@@ -1445,6 +1644,11 @@ body{min-height:100dvh;padding-bottom:calc(120px + env(safe-area-inset-bottom,0p
       <div class="result-count" id="resultCount"></div>
     </div>
 
+    <div class="search-empty" id="searchEmpty" role="status" aria-live="polite" hidden>
+      <h3 id="searchEmptyTitle"></h3>
+      <p id="searchEmptyText"></p>
+    </div>
+
     <section class="grid" id="shopGrid">
 
     </section>
@@ -1479,16 +1683,27 @@ body{min-height:100dvh;padding-bottom:calc(120px + env(safe-area-inset-bottom,0p
 
   <div class="map-modal" id="mapModal" aria-hidden="true">
     <div class="map-shell" role="dialog" aria-modal="true" aria-labelledby="mapTitle">
-      <div class="map-head">
-        <div class="map-title-wrap">
-          <h4 id="mapTitle">Mappa vicino a te</h4>
-          <p>Vedi i saloni e usa gli strumenti sulla mappa per disegnare un <strong>cerchio</strong> o un <strong>poligono</strong>. Ti dirò quanti e quali saloni ricadono nell'area.</p>
+      <header class="map-header">
+        <button class="map-close" id="mapClose" type="button" aria-label="Torna ai servizi">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+        </button>
+        <div class="map-brand">
+          <span class="map-brand-name">Beautyslot</span>
+          <span class="map-brand-tag">Book beauty. Your way.</span>
         </div>
-        <button class="map-close" id="mapClose" aria-label="Chiudi mappa">×</button>
-      </div>
-
-      <div class="map-tools">
-
+        <a class="map-profile" href="profilo.html?tema=donna" aria-label="Profilo">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.4"/><path d="M5.4 19c.8-4.1 3-6.2 6.6-6.2s5.8 2.1 6.6 6.2"/></svg>
+        </a>
+      </header>
+      <div class="map-main">
+        <div class="map-head">
+          <div class="map-title-wrap">
+            <div class="map-kicker">Scopri Beautyslot</div>
+            <h4 id="mapTitle">Mappa vicino a te</h4>
+            <p>Trova i professionisti nella tua zona.</p>
+          </div>
+        </div>
+        <div class="map-tools" aria-label="Filtra i saloni">
         <button class="map-chip active" data-map-filter="tutti">Tutti</button>
         <button class="map-chip" data-map-filter="parrucchiere">Parrucchieri</button>
         <button class="map-chip" data-map-filter="estetista">Estetiste</button>
@@ -1496,23 +1711,23 @@ body{min-height:100dvh;padding-bottom:calc(120px + env(safe-area-inset-bottom,0p
         <button class="map-chip" data-map-filter="lash-maker">Lash Maker</button>
         <button class="map-chip" data-map-filter="make-up">Make-up Artist</button>
         <button class="map-chip" data-map-filter="benessere">Benessere</button>
-        <button class="locate-btn" id="locateButton">⌖ La mia posizione</button>
-      </div>
-
-      <div class="map-canvas-wrap">
-        <div class="map-status" id="mapStatus">Cerco la tua posizione…</div>
-        <div id="beautyslotMap" aria-label="Mappa interattiva dei saloni"></div>
-
-        <div class="area-result" id="areaResult">
-          <h5>Saloni nell'area</h5>
-          <p class="area-total" id="areaTotal"></p>
-          <div class="area-breakdown" id="areaBreakdown"></div>
-          <div class="area-list" id="areaList"></div>
+        </div>
+        <div class="map-canvas-wrap">
+          <div class="map-mapbox">
+            <div id="beautyslotMap" aria-label="Mappa interattiva dei saloni"></div>
+            <button class="locate-btn" id="locateButton" type="button">La mia posizione</button>
+            <div class="map-status" id="mapStatus" role="status">Cerco la tua posizione…</div>
+          </div>
+          <aside class="area-result open" id="areaResult" aria-labelledby="mapAreaTitle">
+            <h5 id="mapAreaTitle">Saloni nell’area</h5>
+            <p class="area-total" id="areaTotal" role="status">Caricamento dei saloni…</p>
+            <div class="area-breakdown" id="areaBreakdown"></div>
+            <div class="area-list" id="areaList"></div>
+          </aside>
         </div>
       </div>
     </div>
   </div>
-
 
   <nav class="bottom-nav" aria-label="Navigazione rapida">
   <button class="bottom-nav-item floating-map" id="mapButton" aria-label="Apri mappa dei professionisti vicini" title="Mappa vicino a te">
@@ -1713,6 +1928,7 @@ body{min-height:100dvh;padding-bottom:calc(120px + env(safe-area-inset-bottom,0p
               "Attività Beautyslot",
             category:
               card.dataset.category || "altro",
+            image:card.querySelector(".shop-image img")?.getAttribute("src") || "",
             lat:explicitLat,
             lng:explicitLng,
             registered:true,
@@ -1903,6 +2119,15 @@ body{min-height:100dvh;padding-bottom:calc(120px + env(safe-area-inset-bottom,0p
     }
 
     function makeDivIcon(className){
+      if(className==="beautyslot-marker"){
+        return L.divIcon({
+          className:"",
+          html:'<div class="beautyslot-marker"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22S5 14 5 9a7 7 0 1 1 14 0c0 5-7 13-7 13Z"/><circle cx="12" cy="9" r="2.4"/></svg></div>',
+          iconSize:[34,34],
+          iconAnchor:[17,17],
+          popupAnchor:[0,-17]
+        });
+      }
       return L.divIcon({
         className:"",
         html:'<div class="' + className + '"></div>',
@@ -1917,6 +2142,8 @@ body{min-height:100dvh;padding-bottom:calc(120px + env(safe-area-inset-bottom,0p
       beautyMap = L.map("beautyslotMap", {
         zoomControl:true
       }).setView([center.lat,center.lng], 14);
+      beautyMap.zoomControl.setPosition("bottomright");
+      beautyMap.on("moveend",updateAreaAnalysis);
 
       L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
         maxZoom:19,
@@ -2004,12 +2231,12 @@ body{min-height:100dvh;padding-bottom:calc(120px + env(safe-area-inset-bottom,0p
         }
 
         activeAreaLayer = null;
-        areaResult.classList.remove("open");
+        updateAreaAnalysis();
         mapStatus.textContent = "Ultima area eliminata.";
       }
 
       const BeautyDrawControl = L.Control.extend({
-        options:{ position:"topleft" },
+        options:{ position:"topright" },
 
         onAdd:function(){
           const container =
@@ -2090,7 +2317,7 @@ body{min-height:100dvh;padding-bottom:calc(120px + env(safe-area-inset-bottom,0p
 
       beautyMap.on(L.Draw.Event.DELETED, function(){
         activeAreaLayer = null;
-        areaResult.classList.remove("open");
+        updateAreaAnalysis();
       });
     }
 
@@ -2158,15 +2385,15 @@ body{min-height:100dvh;padding-bottom:calc(120px + env(safe-area-inset-bottom,0p
 
         const popupContent =
           '<div class="map-salon-popup">' +
-            '<strong>' + business.name + '</strong>' +
-            '<span>' + business.category + '</span>' +
+            '<strong>' + freeEscapeHtml(business.name) + '</strong>' +
+            '<span>' + freeEscapeHtml(business.category) + '</span>' +
             (
               business.demo
                 ? '<small>Posizione dimostrativa</small>'
                 : '<small>Posizione del salone</small>'
             ) +
             '<a class="map-discover-salon" href="' +
-              business.detailUrl +
+              freeEscapeHtml(business.detailUrl) +
             '">SCOPRI SALONE</a>' +
           '</div>';
 
@@ -2179,7 +2406,6 @@ body{min-height:100dvh;padding-bottom:calc(120px + env(safe-area-inset-bottom,0p
       });
 
       applyMapFilter();
-      updateAreaAnalysis();
     }
 
     function applyMapFilter(){
@@ -2251,54 +2477,94 @@ body{min-height:100dvh;padding-bottom:calc(120px + env(safe-area-inset-bottom,0p
       return false;
     }
 
+    // Presentazione dei risultati già caricati per la mappa.
+    // Nessuna richiesta aggiuntiva a Supabase e nessuna coordinata di esempio.
+    function mapSalonPhoto(value){
+      const raw=String(value || "").trim();
+      if(!raw)return "";
+      if(/^data:image\/(?:png|jpe?g|webp|gif|avif);base64,/i.test(raw))return raw;
+      try{
+        const url=new URL(raw,window.location.href);
+        return (url.protocol==="https:" || url.protocol==="http:")?url.href:"";
+      }catch(error){return "";}
+    }
+
+    function renderAreaSalon(business){
+      const card=document.createElement("article");
+      card.className="area-business";
+      const photo=document.createElement("div");
+      photo.className="map-salon-image";
+      const initials=document.createElement("span");
+      initials.className="map-salon-initials";
+      initials.textContent=String(business.name || "Beautyslot").trim().split(/\s+/)
+        .filter(Boolean).slice(0,2).map(word=>word.charAt(0).toUpperCase()).join("") || "BS";
+      photo.appendChild(initials);
+      const source=mapSalonPhoto(business.image);
+      if(source){
+        const img=document.createElement("img");
+        img.alt="";
+        img.loading="lazy";
+        img.decoding="async";
+        img.addEventListener("error",()=>img.remove(),{once:true});
+        img.src=source;
+        photo.appendChild(img);
+      }
+
+      const name=document.createElement("h6");
+      name.className="map-salon-name";
+      name.textContent=business.name;
+      const category=document.createElement("p");
+      category.className="map-salon-category";
+      category.textContent=String(business.category || "").replace(/-/g," ");
+      const link=document.createElement("a");
+      link.className="map-salon-link";
+      link.href=business.detailUrl;
+      link.textContent="Apri scheda";
+      card.append(photo,name,category,link);
+      return card;
+    }
+
     function updateAreaAnalysis(){
-      if(!activeAreaLayer){
-        areaResult.classList.remove("open");
-        return;
-      }
-
-      const inside = businessMarkers
-        .map(function(item){ return item.business; })
-        .filter(function(business){
+      if(!beautyMap)return;
+      // Il calcolo delle aree disegnate resta esattamente quello esistente.
+      // Senza disegno l'elenco riflette l'inquadratura e il filtro della mappa.
+      const bounds=beautyMap.getBounds();
+      const inside=businessMarkers.map(item=>item.business).filter(business=>{
+        if(activeAreaLayer){
           return isInsideArea(business.lat,business.lng,activeAreaLayer);
-        });
-
-      areaResult.classList.add("open");
-      areaTotal.textContent =
-        inside.length === 1
-          ? "1 salone dentro l'area selezionata."
-          : inside.length + " saloni dentro l'area selezionata.";
-
-      if(!inside.length){
-        areaBreakdown.innerHTML = "";
-        areaList.innerHTML =
-          '<div class="area-empty">Nessun salone ricade nell’area che hai disegnato. Puoi modificarla o disegnarne una nuova.</div>';
-        return;
-      }
-
-      const breakdown = {};
-      inside.forEach(function(business){
-        breakdown[business.category] =
-          (breakdown[business.category] || 0) + 1;
+        }
+        return (activeMapFilter==="tutti" || business.category===activeMapFilter) &&
+          bounds.contains([business.lat,business.lng]);
       });
 
-      areaBreakdown.innerHTML = Object.entries(breakdown)
-        .map(function(entry){
-          return '<span class="area-pill">' +
-            entry[0] + ": " + entry[1] +
-            "</span>";
-        })
-        .join("");
-
-      areaList.innerHTML = inside
-        .map(function(business){
-          return '<div class="area-business"><strong>' +
-            business.name +
-            '</strong><br><span>' +
-            business.category +
-            "</span></div>";
-        })
-        .join("");
+      areaResult.classList.add("open");
+      areaTotal.textContent=activeAreaLayer
+        ? (inside.length===1 ? "1 salone dentro l'area selezionata." : inside.length+" saloni dentro l'area selezionata.")
+        : (inside.length===1 ? "1 salone nell’area visibile" : inside.length+" saloni nell’area visibile");
+      areaBreakdown.replaceChildren();
+      areaList.replaceChildren();
+      if(activeAreaLayer && inside.length){
+        const breakdown=new Map();
+        inside.forEach(business=>breakdown.set(business.category,(breakdown.get(business.category)||0)+1));
+        breakdown.forEach((count,category)=>{
+          const pill=document.createElement("span");
+          pill.className="area-pill";
+          pill.textContent=category+": "+count;
+          areaBreakdown.appendChild(pill);
+        });
+      }
+      if(!inside.length){
+        const empty=document.createElement("div");
+        empty.className="area-empty";
+        empty.textContent=activeAreaLayer
+          ? "Nessun salone ricade nell’area che hai disegnato. Puoi modificarla o disegnarne una nuova."
+          : "Nessun salone in questa zona. Sposta la mappa o modifica il filtro.";
+        areaList.appendChild(empty);
+        return;
+      }
+      const fragment=document.createDocumentFragment();
+      inside.forEach(business=>fragment.appendChild(renderAreaSalon(business)));
+      areaList.appendChild(fragment);
     }
 
     function openMap(){
@@ -2310,12 +2576,14 @@ body{min-height:100dvh;padding-bottom:calc(120px + env(safe-area-inset-bottom,0p
         initMap(lastMapPosition);
         setTimeout(function(){
           beautyMap.invalidateSize();
+          updateAreaAnalysis();
         },120);
       } else {
         initMap(fallbackCenter);
         locateUser();
         setTimeout(function(){
           beautyMap.invalidateSize();
+          updateAreaAnalysis();
         },120);
       }
 
@@ -2375,6 +2643,7 @@ body{min-height:100dvh;padding-bottom:calc(120px + env(safe-area-inset-bottom,0p
     const searchInput = document.getElementById("searchInput");
 
     let activeFilter = "all";
+    let professionalsLoadState = "loading";
 
     menuButton.addEventListener("click", () => drawerBackdrop.classList.add("open"));
 
@@ -2457,6 +2726,33 @@ body{min-height:100dvh;padding-bottom:calc(120px + env(safe-area-inset-bottom,0p
       }
     });
 
+    function updateSearchEmpty(visible, q, zone){
+      const empty = document.getElementById("searchEmpty");
+      const title = document.getElementById("searchEmptyTitle");
+      const text = document.getElementById("searchEmptyText");
+
+      // Non dichiarare che una zona sia priva di saloni prima del risultato di Supabase.
+      if(visible>0 || professionalsLoadState==="loading"){
+        empty.hidden=true;
+        return;
+      }
+
+      if(professionalsLoadState==="error"){
+        title.textContent="Non è stato possibile aggiornare i risultati.";
+        text.textContent="Ricarica la pagina e riprova tra qualche istante.";
+      }else if(zone){
+        title.textContent="Al momento non sono disponibili professionisti nella zona selezionata.";
+        text.textContent="Prova a cercare in una località vicina o a modificare i filtri di ricerca.";
+      }else if(q || activeFilter!=="all"){
+        title.textContent="Nessun professionista corrisponde alla tua ricerca.";
+        text.textContent="Prova a modificare il servizio cercato o i filtri di ricerca.";
+      }else{
+        title.textContent="Al momento non ci sono professionisti disponibili.";
+        text.textContent="Torna a trovarci per scoprire i nuovi saloni su Beautyslot.";
+      }
+      empty.hidden=false;
+    }
+
     function applyFilters(){
       const q = searchInput.value.trim().toLowerCase();
       const zone = document.getElementById("zoneInput").value.trim().toLowerCase();
@@ -2475,7 +2771,12 @@ body{min-height:100dvh;padding-bottom:calc(120px + env(safe-area-inset-bottom,0p
         if(show) visible++;
       });
 
-      resultCount.textContent = visible + (visible === 1 ? " risultato" : " risultati");
+      resultCount.textContent = professionalsLoadState==="loading" && !visible
+        ? "Caricamento…"
+        : professionalsLoadState==="error" && !visible
+          ? "Risultati non disponibili"
+          : visible + (visible === 1 ? " risultato" : " risultati");
+      updateSearchEmpty(visible,q,zone);
       sectionTitle.textContent =
         activeFilter === "all"
           ? "Scopri su Beautyslot"
@@ -2632,6 +2933,7 @@ body{min-height:100dvh;padding-bottom:calc(120px + env(safe-area-inset-bottom,0p
           .eq("pubblicato", true);
 
         if(error){
+          professionalsLoadState = "error";
           console.warn("Profili professionisti non caricati:", error.message);
           return;
         }
@@ -2786,8 +3088,12 @@ body{min-height:100dvh;padding-bottom:calc(120px + env(safe-area-inset-bottom,0p
               }
             });
         }
+        professionalsLoadState = "ready";
       }catch(error){
+        professionalsLoadState = "error";
         console.warn("Caricamento attività FREE non disponibile:", error);
+      }finally{
+        applyFilters();
       }
     }
 
