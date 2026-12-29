@@ -1588,6 +1588,36 @@ body{min-height:100dvh;padding-bottom:calc(120px + env(safe-area-inset-bottom,0p
 @media(max-width:600px){.search-empty{padding:30px 16px;border-radius:15px}.search-empty h3{font-size:24px}}
 
 </style>
+<style>
+
+/* Comandi di delimitazione visibili sulla mappa reale. */
+.map-modal .beautyslot-draw-control{
+  display:flex;flex-direction:column;align-items:stretch;gap:7px;
+  margin:12px 12px 0 0;
+}
+.map-modal .beautyslot-draw-btn{
+  display:flex;align-items:center;justify-content:flex-start;gap:7px;
+  width:auto;min-width:102px;height:40px;padding:0 10px;
+  color:var(--map-ink);background:var(--map-paper);border:1px solid var(--map-line);
+  border-radius:9px;font:700 12px/1.2 var(--map-sans);box-shadow:none;
+}
+.map-modal .beautyslot-draw-btn svg{width:19px;height:19px;flex:none}
+.map-modal .beautyslot-draw-btn.active{
+  color:#fff;background:#34312d;border-color:#34312d;box-shadow:none;
+}
+.map-modal .beautyslot-draw-btn:not(.active):hover{
+  background:#eeeae2;border-color:#c6baaa;
+}
+.map-modal .beautyslot-draw-btn:focus-visible{
+  outline:2px solid var(--map-accent);outline-offset:2px;
+}
+@media(max-width:600px){
+  .map-modal .beautyslot-draw-control{margin:10px 10px 0 0;gap:6px}
+  .map-modal .beautyslot-draw-btn{min-width:100px;height:40px;font-size:11px;padding:0 8px;gap:6px}
+  .map-modal .beautyslot-draw-btn svg{width:17px;height:17px}
+}
+
+</style>
 </head>
 
 <body>
@@ -2178,6 +2208,7 @@ body{min-height:100dvh;padding-bottom:calc(120px + env(safe-area-inset-bottom,0p
           .querySelectorAll(".beautyslot-draw-btn")
           .forEach(function(btn){
             btn.classList.remove("active");
+            if(btn.hasAttribute("aria-pressed"))btn.setAttribute("aria-pressed","false");
           });
       }
 
@@ -2215,6 +2246,7 @@ body{min-height:100dvh;padding-bottom:calc(120px + env(safe-area-inset-bottom,0p
 
         activeDrawMode = mode;
         button.classList.add("active");
+        button.setAttribute("aria-pressed","true");
         activeDrawHandler.enable();
 
         mapStatus.textContent =
@@ -2250,20 +2282,22 @@ body{min-height:100dvh;padding-bottom:calc(120px + env(safe-area-inset-bottom,0p
           circleBtn.type = "button";
           circleBtn.title = "Disegna cerchio";
           circleBtn.setAttribute("aria-label","Disegna cerchio");
+          circleBtn.setAttribute("aria-pressed","false");
           circleBtn.innerHTML =
             '<svg viewBox="0 0 24 24" aria-hidden="true">' +
               '<circle cx="12" cy="12" r="7.5"></circle>' +
-            '</svg>';
+            '</svg><span>Cerchio</span>';
 
           const polygonBtn =
             L.DomUtil.create("button","beautyslot-draw-btn",container);
           polygonBtn.type = "button";
           polygonBtn.title = "Disegna poligono";
           polygonBtn.setAttribute("aria-label","Disegna poligono");
+          polygonBtn.setAttribute("aria-pressed","false");
           polygonBtn.innerHTML =
             '<svg viewBox="0 0 24 24" aria-hidden="true">' +
               '<path d="M5 6l7-3 7 5-2 10-9 2-4-7z"></path>' +
-            '</svg>';
+            '</svg><span>Poligono</span>';
 
           const trashBtn =
             L.DomUtil.create("button","beautyslot-draw-btn",container);
@@ -2275,7 +2309,7 @@ body{min-height:100dvh;padding-bottom:calc(120px + env(safe-area-inset-bottom,0p
               '<path d="M5 7h14"></path>' +
               '<path d="M9 7V4h6v3"></path>' +
               '<path d="M7 7l1 13h8l1-13"></path>' +
-            '</svg>';
+            '</svg><span>Elimina</span>';
 
           L.DomEvent.on(circleBtn,"click",function(event){
             L.DomEvent.stop(event);
@@ -2306,6 +2340,7 @@ body{min-height:100dvh;padding-bottom:calc(120px + env(safe-area-inset-bottom,0p
 
         stopDrawing();
         updateAreaAnalysis();
+        mapStatus.textContent = "Area selezionata. Consulta i saloni nel riquadro.";
       });
 
       beautyMap.on(L.Draw.Event.EDITED, function(event){
