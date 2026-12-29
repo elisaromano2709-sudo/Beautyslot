@@ -1568,24 +1568,23 @@ body{min-height:100dvh;padding-bottom:calc(120px + env(safe-area-inset-bottom,0p
 </style>
 <style>
 
-/* Vetrina: messaggio per ricerca senza risultati. */
+/* Vetrina: messaggio discreto dopo una ricerca confermata. */
 .search-empty[hidden]{display:none!important}
 .search-empty{
-  width:100%;margin:12px 0 0;padding:clamp(28px,3vw,54px) clamp(18px,3vw,52px);
-  border:1px solid var(--line,#dcd8cf);border-radius:18px;background:var(--card,#fdfcf9);
-  text-align:center;color:var(--text);min-width:0;
+  width:100%;margin:4px 0 0;padding:0;
+  border:0;border-radius:0;background:transparent;box-shadow:none;
+  text-align:left;color:var(--muted);min-width:0;
 }
 .search-empty h3{
-  font-family:BeautySerif,Georgia,"Times New Roman",serif;font-weight:400;
-  font-size:clamp(24px,2.1vw,36px);line-height:1.24;margin:0 auto 10px;
-  max-width:860px;overflow-wrap:anywhere;
+  font-family:BeautySans,"Helvetica Neue",Arial,sans-serif;
+  font-size:clamp(13px,1vw,15px);font-weight:500;line-height:1.55;
+  margin:0 0 3px;color:var(--muted);overflow-wrap:anywhere;
 }
 .search-empty p{
   font-family:BeautySans,"Helvetica Neue",Arial,sans-serif;
-  color:var(--muted);font-size:clamp(13px,1.1vw,18px);line-height:1.55;
-  margin:0 auto;max-width:680px;overflow-wrap:anywhere;
+  font-size:clamp(12px,.9vw,13px);line-height:1.55;
+  margin:0;color:var(--muted);overflow-wrap:anywhere;
 }
-@media(max-width:600px){.search-empty{padding:30px 16px;border-radius:15px}.search-empty h3{font-size:24px}}
 
 </style>
 <style>
@@ -1615,6 +1614,122 @@ body{min-height:100dvh;padding-bottom:calc(120px + env(safe-area-inset-bottom,0p
   .map-modal .beautyslot-draw-control{margin:10px 10px 0 0;gap:6px}
   .map-modal .beautyslot-draw-btn{min-width:100px;height:40px;font-size:11px;padding:0 8px;gap:6px}
   .map-modal .beautyslot-draw-btn svg{width:17px;height:17px}
+}
+
+</style>
+<style>
+
+/* La mappa occupa esattamente lo spazio disponibile del viewport.
+   Soltanto l'elenco dei saloni puo scorrere internamente. */
+.map-modal{
+  position:fixed;inset:0;width:100%;height:100%;height:100dvh;
+  padding:0;overflow:hidden;overscroll-behavior:none;
+}
+.map-modal .map-shell{
+  box-sizing:border-box;display:flex;flex-direction:column;
+  width:100%;height:100%;max-height:100%;min-height:0;
+  overflow:hidden;overscroll-behavior:none;flex:0 0 100%;
+}
+.map-modal .map-header{
+  box-sizing:border-box;flex:0 0 auto;min-height:0;
+  padding:clamp(7px,1.15vh,12px) 5.6%;
+  padding:clamp(7px,1.15dvh,12px) 5.6%;
+  grid-template-columns:44px minmax(0,1fr) 44px;
+}
+.map-modal .map-close,.map-modal .map-profile{
+  width:clamp(34px,2.7vw,44px);height:clamp(34px,2.7vw,44px);
+}
+.map-modal .map-brand-name{
+  font-size:clamp(26px,2.1vw,40px);line-height:1;
+}
+.map-modal .map-brand-tag{
+  margin-top:4px;font-size:clamp(7px,.55vw,9px);
+}
+.map-modal .map-main{
+  box-sizing:border-box;display:flex;flex-direction:column;
+  flex:1 1 0;min-height:0;min-width:0;overflow:hidden;
+  width:min(1668px,86.8%);max-width:100%;
+  margin:0 auto;padding:clamp(12px,2vh,21px) 0;
+  padding-top:clamp(12px,2dvh,21px);
+  padding-bottom:calc(clamp(12px,2dvh,21px) + env(safe-area-inset-bottom,0px));
+}
+.map-modal .map-head{flex:0 0 auto;margin:0 0 10px}
+.map-modal .map-kicker{font-size:clamp(9px,.72vw,12px);margin-bottom:5px}
+.map-modal .map-title-wrap h4{font-size:clamp(28px,2.5vw,43px);line-height:1.13}
+.map-modal .map-title-wrap p{font-size:clamp(12px,.95vw,16px);line-height:1.35;margin:5px 0 0}
+.map-modal .map-tools{
+  flex:0 0 auto;min-height:0;margin:0 0 10px;padding:0 0 3px;
+  overflow-x:auto;overflow-y:hidden;white-space:nowrap;gap:7px;
+}
+.map-modal .map-chip{
+  flex:0 0 auto;min-height:clamp(32px,2.25vw,40px);
+  font-size:clamp(11px,.82vw,14px);
+}
+.map-modal .map-canvas-wrap{
+  box-sizing:border-box;flex:1 1 0;min-height:0;height:auto;max-height:100%;
+  grid-template-columns:minmax(0,1.8fr) minmax(0,1fr);
+  grid-template-rows:minmax(0,1fr);
+  gap:clamp(10px,1.25vw,22px);overflow:hidden;
+}
+.map-modal .map-mapbox,.map-modal .area-result{
+  min-height:0;min-width:0;height:100%;max-height:100%;
+  box-sizing:border-box;
+}
+.map-modal #beautyslotMap{height:100%;min-height:0}
+.map-modal .area-result{
+  overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;
+  padding:clamp(12px,1.4vw,25px);
+}
+.map-modal .area-result h5{font-size:clamp(21px,1.75vw,32px)}
+.map-modal .area-total{font-size:clamp(12px,.87vw,16px);margin-bottom:12px}
+.map-modal .area-empty{font-size:clamp(12px,.9vw,15px)}
+.map-modal .area-result h5,.map-modal .area-total,.map-modal .area-breakdown,.map-modal .area-list{flex-shrink:0}
+.map-modal .map-salon-image{min-height:56px}
+.map-modal .locate-btn{
+  top:10px;left:10px;min-height:34px;
+  font-size:clamp(11px,.82vw,14px);padding:0 10px;
+}
+.map-modal .beautyslot-draw-control{margin:10px 10px 0 0;gap:5px}
+.map-modal .beautyslot-draw-btn{
+  height:clamp(33px,4.7vh,42px);height:clamp(33px,4.7dvh,42px);
+  min-width:90px;font-size:clamp(10px,.8vw,13px);padding:0 9px;
+}
+@media(max-width:850px){
+  .map-modal .map-header{padding:7px 16px}
+  .map-modal .map-main{width:calc(100% - 28px);padding-top:12px;padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))}
+  .map-modal .map-brand-name{font-size:30px}
+  .map-modal .map-title-wrap h4{font-size:30px}
+  .map-modal .map-canvas-wrap{
+    grid-template-columns:minmax(0,1fr);
+    grid-template-rows:minmax(0,1.75fr) minmax(0,1fr);
+    gap:10px;
+  }
+  .map-modal .area-result{padding:12px}
+  .map-modal .area-result h5{font-size:22px;margin-bottom:3px}
+  .map-modal .area-total{margin-bottom:8px}
+  .map-modal .area-list{gap:12px}
+  .map-modal .map-head{margin-bottom:8px}
+  .map-modal .map-tools{margin-bottom:8px}
+  .map-modal .map-chip{min-height:34px}
+}
+@media(max-height:520px){
+  .map-modal .map-header{padding-top:4px;padding-bottom:4px}
+  .map-modal .map-brand-name{font-size:26px}
+  .map-modal .map-brand-tag{font-size:6px;margin-top:3px}
+  .map-modal .map-close,.map-modal .map-profile{width:32px;height:32px}
+  .map-modal .map-main{padding-top:6px;padding-bottom:calc(6px + env(safe-area-inset-bottom,0px))}
+  .map-modal .map-kicker,.map-modal .map-title-wrap p{display:none}
+  .map-modal .map-title-wrap h4{font-size:25px}
+  .map-modal .map-head,.map-modal .map-tools{margin-bottom:6px}
+  .map-modal .map-chip{min-height:29px;font-size:10px}
+  .map-modal .area-result{padding:9px}
+  .map-modal .area-result h5{font-size:19px}
+  .map-modal .beautyslot-draw-btn{height:29px;min-width:79px;font-size:10px;padding:0 6px}
+  .map-modal .beautyslot-draw-btn svg{width:14px;height:14px}
+  .map-modal .locate-btn{min-height:29px;font-size:10px}
+}
+@media(max-height:520px) and (min-width:550px){
+  .map-modal .map-canvas-wrap{grid-template-columns:minmax(0,1.8fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
 }
 
 </style>
@@ -2185,6 +2300,15 @@ body{min-height:100dvh;padding-bottom:calc(120px + env(safe-area-inset-bottom,0p
       }).setView([center.lat,center.lng], 14);
       beautyMap.zoomControl.setPosition("bottomright");
       beautyMap.on("moveend",updateAreaAnalysis);
+      // Aggiorna Leaflet quando il viewport cambia altezza (anche con la barra del browser mobile).
+      if(typeof ResizeObserver==="function"){
+        const mapSizeObserver=new ResizeObserver(function(){
+          if(mapModal.classList.contains("open")){
+            beautyMap.invalidateSize({pan:false,debounceMoveend:true});
+          }
+        });
+        mapSizeObserver.observe(document.getElementById("beautyslotMap"));
+      }
 
       L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
         maxZoom:19,
@@ -2690,6 +2814,7 @@ body{min-height:100dvh;padding-bottom:calc(120px + env(safe-area-inset-bottom,0p
 
     let activeFilter = "all";
     let professionalsLoadState = "loading";
+    let searchSubmitted = false;
 
     menuButton.addEventListener("click", () => drawerBackdrop.classList.add("open"));
 
@@ -2778,7 +2903,7 @@ body{min-height:100dvh;padding-bottom:calc(120px + env(safe-area-inset-bottom,0p
       const text = document.getElementById("searchEmptyText");
 
       // Non dichiarare che una zona sia priva di saloni prima del risultato di Supabase.
-      if(visible>0 || professionalsLoadState==="loading"){
+      if(!searchSubmitted || visible>0 || professionalsLoadState==="loading"){
         empty.hidden=true;
         return;
       }
@@ -2788,7 +2913,7 @@ body{min-height:100dvh;padding-bottom:calc(120px + env(safe-area-inset-bottom,0p
         text.textContent="Ricarica la pagina e riprova tra qualche istante.";
       }else if(zone){
         title.textContent="Al momento non sono disponibili professionisti nella zona selezionata.";
-        text.textContent="Prova a cercare in una località vicina o a modificare i filtri di ricerca.";
+        text.textContent="Prova a cercare in una località vicina.";
       }else if(q || activeFilter!=="all"){
         title.textContent="Nessun professionista corrisponde alla tua ricerca.";
         text.textContent="Prova a modificare il servizio cercato o i filtri di ricerca.";
@@ -2821,7 +2946,9 @@ body{min-height:100dvh;padding-bottom:calc(120px + env(safe-area-inset-bottom,0p
         ? "Caricamento…"
         : professionalsLoadState==="error" && !visible
           ? "Risultati non disponibili"
-          : visible + (visible === 1 ? " risultato" : " risultati");
+          : !visible && !searchSubmitted
+            ? ""
+            : visible + (visible === 1 ? " risultato" : " risultati");
       updateSearchEmpty(visible,q,zone);
       sectionTitle.textContent =
         activeFilter === "all"
@@ -2831,6 +2958,7 @@ body{min-height:100dvh;padding-bottom:calc(120px + env(safe-area-inset-bottom,0p
 
     menuItems.forEach(item => {
       item.addEventListener("click", () => {
+        if(activeFilter !== item.dataset.filter) searchSubmitted = false;
         activeFilter = item.dataset.filter;
         menuItems.forEach(i => i.classList.toggle("active", i.dataset.filter === item.dataset.filter));
         drawerBackdrop.classList.remove("open");
@@ -2838,9 +2966,19 @@ body{min-height:100dvh;padding-bottom:calc(120px + env(safe-area-inset-bottom,0p
       });
     });
 
-    searchInput.addEventListener("input", applyFilters);
-    document.getElementById("zoneInput").addEventListener("input", applyFilters);
-    document.getElementById("searchSubmit").addEventListener("click", applyFilters);
+    function updateDraftSearch(){
+      searchSubmitted = false;
+      applyFilters();
+    }
+
+    function submitSearch(){
+      searchSubmitted = true;
+      applyFilters();
+    }
+
+    searchInput.addEventListener("input", updateDraftSearch);
+    document.getElementById("zoneInput").addEventListener("input", updateDraftSearch);
+    document.getElementById("searchSubmit").addEventListener("click", submitSearch);
 
     // Preferiti salvati nel browser
     const STORAGE_KEY = "beautyslot_preferiti_uomo";

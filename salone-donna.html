@@ -797,6 +797,75 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--rose);outline-offse
   pointer-events: none;
 }
 </style>
+<style>
+/* Le foto dei lavori sono parte del riquadro di prenotazione. */
+.hero-card{grid-template-areas:"photo summary" "details booking" "note note"}
+.salon-booking .work-gallery-section{
+  grid-area:auto;width:100%;min-width:0;max-width:100%;
+  margin:clamp(24px,2.1vw,40px) 0 0;padding:clamp(20px,1.65vw,32px) 0 0;
+  border:0;border-top:1px solid var(--line);border-radius:0;background:transparent;
+  box-shadow:none;overflow:hidden;
+}
+.salon-booking .work-gallery-section[hidden]{display:none!important}
+.salon-booking .work-gallery-head{gap:10px;margin:0 0 14px;min-width:0}
+.salon-booking .work-gallery-title{
+  font-family:var(--serif,BeautySerif,Georgia,serif);font-size:clamp(24px,1.85vw,35px);
+  font-weight:400;line-height:1.2;letter-spacing:-.25px;text-transform:none;
+  color:var(--text);margin:0;min-width:0;overflow-wrap:anywhere;
+}
+.salon-booking .work-gallery-shell{width:100%;min-width:0;max-width:100%}
+.salon-booking .work-gallery{
+  display:flex;gap:10px;overflow-x:auto;min-width:0;width:100%;max-width:100%;
+  scroll-snap-type:x mandatory;overscroll-behavior-inline:contain;scroll-behavior:smooth;
+}
+.salon-booking .work-gallery .work-gallery-item{
+  position:relative;display:block;padding:0;border:1px solid var(--line);
+  overflow:hidden;flex:0 0 calc((100% - 10px)/2);
+  width:calc((100% - 10px)/2);min-width:0;max-width:none;aspect-ratio:1/1;
+  background:var(--soft,#eeeae2);border-radius:clamp(9px,.8vw,15px);
+  scroll-snap-align:start;
+}
+.salon-booking .work-gallery.count-1 .work-gallery-item{
+  flex:0 0 100%;width:100%;min-width:0;max-width:100%;aspect-ratio:16/9;
+}
+.salon-booking .work-gallery.count-1{overflow:hidden}
+.salon-booking .work-gallery-item img{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover}
+.salon-booking .work-gallery-nav{gap:6px;flex-shrink:0}
+.salon-booking .gallery-nav-btn{width:34px;height:34px;font-size:22px;box-shadow:none;background:var(--card);color:var(--text)}
+.salon-booking .gallery-nav-btn:disabled{opacity:.42}
+.salon-booking .gallery-nav-btn:hover:not(:disabled){background:var(--soft);transform:none}
+@media(max-width:720px){
+  .hero-card{grid-template-areas:"photo" "summary" "details" "booking" "note"}
+  .salon-booking .work-gallery-section{margin-top:24px;padding-top:20px}
+  .salon-booking .work-gallery-title{font-size:26px}
+  .salon-booking .work-gallery-head{margin-bottom:12px}
+}
+@media(prefers-reduced-motion:reduce){.salon-booking .work-gallery{scroll-behavior:auto}}
+
+</style>
+<style>
+/* Una foto per pagina, anche su mobile. */
+.salon-booking .work-gallery{gap:0;scroll-snap-type:x mandatory}
+.salon-booking .work-gallery .work-gallery-item,
+.salon-booking .work-gallery.count-1 .work-gallery-item,
+.salon-booking .work-gallery.count-2 .work-gallery-item{
+  box-sizing:border-box;flex:0 0 100%;width:100%;min-width:100%;max-width:100%;
+  aspect-ratio:16/10;scroll-snap-align:start;scroll-snap-stop:always;
+}
+</style>
+<style>
+
+/* Frecce centrate, senza dipendere dalla linea di base del font. */
+.salon-booking .gallery-nav-btn{
+  box-sizing:border-box;display:grid;place-items:center;
+  padding:0;margin:0;line-height:1;flex-shrink:0;
+}
+.salon-booking .gallery-nav-btn svg{
+  display:block;width:17px;height:17px;fill:none;stroke:currentColor;
+  stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none;
+}
+
+</style>
 </head>
 
 <body>
@@ -878,19 +947,20 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--rose);outline-offse
           <a class="action" id="facebookAction" href="#" target="_blank" rel="noopener">Apri Facebook</a>
           <a class="action" id="tiktokAction" href="#" target="_blank" rel="noopener">Apri TikTok</a>
         </div>
-        </div>
-<section class="work-gallery-section" id="workGallerySection" aria-label="Foto dei lavori">
+          <section class="work-gallery-section" id="workGallerySection" aria-labelledby="workGalleryTitle" hidden>
           <div class="work-gallery-head">
-            <div class="work-gallery-title">I nostri lavori</div>
+            <h2 class="work-gallery-title" id="workGalleryTitle">I nostri lavori</h2>
             <div class="work-gallery-nav" id="workGalleryNav">
-              <button class="gallery-nav-btn" id="workGalleryPrev" type="button" aria-label="Scorri foto precedenti">‹</button>
-              <button class="gallery-nav-btn" id="workGalleryNext" type="button" aria-label="Scorri foto successive">›</button>
+              <button class="gallery-nav-btn" id="workGalleryPrev" type="button" aria-label="Scorri foto precedenti"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 6 9 12 15 18"></path></svg></button>
+              <button class="gallery-nav-btn" id="workGalleryNext" type="button" aria-label="Scorri foto successive"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 6 15 12 9 18"></path></svg></button>
             </div>
           </div>
           <div class="work-gallery-shell">
             <div class="work-gallery" id="workGallery"></div>
           </div>
         </section>
+        </div>
+
 <div class="demo-note">
           La scheda cambia automaticamente in base all'abbonamento del salone: Beautyslot Free mostra i contatti standard, mentre gli abbonamenti con calendario permettono la prenotazione online.
         </div>
@@ -1378,6 +1448,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--rose);outline-offse
       workGallery.scrollLeft = 0;
 
       if(galleryPhotos.length){
+        gallerySection.hidden=false;
         gallerySection.classList.add("show");
 
         if(galleryPhotos.length===1){
@@ -1395,14 +1466,27 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--rose);outline-offse
         nextGalleryBtn.disabled = false;
 
         galleryPhotos.forEach((url,index)=>{
-          const item=document.createElement("div");
+          const item=document.createElement("button");
+          item.type="button";
           item.className="work-gallery-item";
+          item.setAttribute("aria-label","Ingrandisci foto del lavoro "+(index+1));
 
           const img=document.createElement("img");
           img.src=url;
           img.alt=
             "Lavoro " + (index+1) + " di " + salon.name;
           img.loading="lazy";
+          img.addEventListener("error",()=>{
+            item.remove();
+            const count=workGallery.children.length;
+            workGallery.classList.toggle("count-1",count===1);
+            workGallery.classList.toggle("count-2",count===2);
+            galleryNav.classList.toggle("show",count>1);
+            if(!count){
+              gallerySection.hidden=true;
+              gallerySection.classList.remove("show");
+            }
+          },{once:true});
 
           item.appendChild(img);
 
@@ -1423,6 +1507,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--rose);outline-offse
           workGallery.appendChild(item);
         });
       }else{
+        gallerySection.hidden=true;
         gallerySection.classList.remove("show");
         galleryNav.classList.remove("show");
       }
@@ -1732,14 +1817,13 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--rose);outline-offse
         return;
       }
 
-      const amount = Math.max(
-        gallery.clientWidth * 0.82,
-        280
-      ) * direction;
-
-      gallery.scrollBy({
-        left:amount,
-        behavior:"smooth"
+      const width=gallery.clientWidth;
+      if(!width) return;
+      const index=Math.max(0,Math.min(gallery.children.length-1,
+        Math.round(gallery.scrollLeft/width)+direction));
+      gallery.scrollTo({
+        left:index*width,
+        behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"
       });
     }
 

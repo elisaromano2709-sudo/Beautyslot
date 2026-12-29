@@ -635,7 +635,7 @@ textarea{min-height:115px;padding-top:13px;resize:vertical;line-height:1.55}
 }
 
 .gallery:empty::before{
-  content:"Le foto selezionate appariranno qui";
+  content:"Le foto dei tuoi lavori appariranno qui";
   display:flex;
   align-items:center;
   justify-content:center;
@@ -1283,6 +1283,54 @@ input:not([type=checkbox]):not([type=radio]):focus,select:focus,textarea:focus{
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
+<style>
+/* Anteprime foto della stessa misura, una sola foto dei lavori per volta. */
+.upload-grid .upload{min-width:0}
+.upload-grid .cover-preview-wrap,.upload-grid .gallery-preview-frame{
+  box-sizing:border-box;position:relative;width:min(100%,360px);aspect-ratio:16/10;
+  margin:4px auto 18px;overflow:hidden;border:1px dashed #cfc6b8;
+  border-radius:18px;background:var(--soft);flex-shrink:0;
+}
+.upload-grid .cover-placeholder{text-align:center}
+.upload-grid #removeLogo[hidden],.upload-grid .gallery-preview-frame [hidden]{display:none!important}
+.upload-grid .gallery-preview-frame .gallery{
+  display:block;position:absolute;inset:0;width:100%;height:100%;margin:0;
+  padding:0;border:0;border-radius:0;background:transparent;overflow:hidden;
+}
+.upload-grid .gallery-preview-frame .gallery:empty{min-height:0}
+.upload-grid .gallery-preview-frame .gallery:empty::before{
+  content:"Le foto dei tuoi lavori appariranno qui";box-sizing:border-box;
+  width:100%;height:100%;min-height:0;display:grid;place-items:center;
+  text-align:center;padding:16px;
+}
+.upload-grid .gallery-preview-frame .gallery-item{
+  position:relative;width:100%;height:100%;aspect-ratio:auto;
+  border:0;border-radius:0;overflow:hidden;display:block;
+}
+.upload-grid .gallery-preview-frame .gallery-item img{width:100%;height:100%;object-fit:cover}
+.upload-grid .gallery-preview-arrow{
+  position:absolute;z-index:5;top:50%;transform:translateY(-50%);
+  display:grid;place-items:center;width:34px;height:34px;padding:0;
+  border:1px solid var(--line);border-radius:50%;color:#514b43;
+  background:rgba(255,255,255,.96);cursor:pointer;box-shadow:0 2px 8px #0001;
+}
+.upload-grid .gallery-preview-arrow.prev{left:10px}
+.upload-grid .gallery-preview-arrow.next{right:10px}
+.upload-grid .gallery-preview-arrow::before{
+  content:"";width:8px;height:8px;border-top:1.6px solid currentColor;border-right:1.6px solid currentColor;transform:rotate(45deg);
+}
+.upload-grid .gallery-preview-arrow.prev::before{transform:rotate(-135deg)}
+.upload-grid .gallery-preview-arrow:disabled{opacity:.45;cursor:default}
+.upload-grid .gallery-preview-arrow:focus-visible{outline:2px solid #867661;outline-offset:2px}
+</style>
+<style>
+
+/* Chevron centrato geometricamente nel cerchio. */
+.upload-grid .gallery-preview-arrow{box-sizing:border-box;padding:0;display:grid;place-items:center;line-height:1}
+.upload-grid .gallery-preview-arrow::before{content:none}
+.upload-grid .gallery-preview-arrow svg{display:block;width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+</style>
 </head>
 <body>
 <main class="page">
@@ -1453,8 +1501,8 @@ input:not([type=checkbox]):not([type=radio]):focus,select:focus,textarea:focus{
       <div class="head">
         <div class="num">6</div>
         <div>
-          <h2>Foto attività</h2>
-          <p>Carica una foto copertina e fino a 5 foto della tua attività.</p>
+          <h2>Mostra i tuoi lavori</h2>
+          <p>Aggiungi una foto di copertina e fino a 5 immagini dei tuoi lavori da mostrare ai clienti nella tua vetrina.</p>
         </div>
       </div>
 
@@ -1475,7 +1523,7 @@ input:not([type=checkbox]):not([type=radio]):focus,select:focus,textarea:focus{
             >×</button>
 
             <div class="cover-placeholder" id="coverPlaceholder">
-              <span class="cover-placeholder-icon">＋</span>
+              
               <span>Nessuna foto copertina selezionata</span>
             </div>
           </div>
@@ -1492,13 +1540,17 @@ input:not([type=checkbox]):not([type=radio]):focus,select:focus,textarea:focus{
         </div>
 
         <div class="upload upload-gallery">
-          <strong>Foto attività</strong>
+          <strong>Foto dei tuoi lavori</strong>
           <small id="galleryHelp">Fino a 5 immagini · max 5 MB ciascuna.</small>
 
-          <div class="gallery" id="galleryPreview"></div>
+          <div class="gallery-preview-frame">
+            <div class="gallery" id="galleryPreview"></div>
+            <button type="button" class="gallery-preview-arrow prev" id="galleryPreviewPrev" aria-label="Foto precedente" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 6 9 12 15 18"></path></svg></button>
+            <button type="button" class="gallery-preview-arrow next" id="galleryPreviewNext" aria-label="Foto successiva" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 6 15 12 9 18"></path></svg></button>
+          </div>
 
           <label class="upload-action blue-action" for="galleryFiles">
-            Aggiungi foto
+            Aggiungi foto dei lavori
           </label>
           <input
             id="galleryFiles"
@@ -2431,6 +2483,21 @@ const galleryInput=document.getElementById("galleryFiles");
 const galleryPreview=document.getElementById("galleryPreview");
 const galleryHelp=document.getElementById("galleryHelp");
 
+const galleryPreviewPrev=document.getElementById("galleryPreviewPrev");
+const galleryPreviewNext=document.getElementById("galleryPreviewNext");
+let galleryPreviewIndex=0;
+function syncGalleryPreview(){
+  const slides=Array.from(galleryPreview.children);
+  galleryPreviewIndex=Math.max(0,Math.min(galleryPreviewIndex,slides.length-1));
+  slides.forEach((slide,index)=>{slide.hidden=index!==galleryPreviewIndex;});
+  galleryPreviewPrev.hidden=galleryPreviewNext.hidden=slides.length<2;
+  galleryPreviewPrev.disabled=galleryPreviewIndex===0;
+  galleryPreviewNext.disabled=galleryPreviewIndex>=slides.length-1;
+}
+galleryPreviewPrev.addEventListener("click",()=>{galleryPreviewIndex--;syncGalleryPreview();});
+galleryPreviewNext.addEventListener("click",()=>{galleryPreviewIndex++;syncGalleryPreview();});
+
+
 function fileKey(file){
   return [
     file.name,
@@ -2463,7 +2530,7 @@ function renderGalleryPreview(){
 
     const img=document.createElement("img");
     img.src=url;
-    img.alt=`Foto attività ${index+1}`;
+    img.alt=`Foto dei lavori ${index+1}`;
 
     const remove=document.createElement("button");
     remove.type="button";
@@ -2493,7 +2560,7 @@ function renderGalleryPreview(){
     const url=URL.createObjectURL(file);
     galleryObjectUrls.push(url);
     img.src=url;
-    img.alt=`Nuova foto attività ${index+1}`;
+    img.alt=`Nuova foto dei lavori ${index+1}`;
 
     const remove=document.createElement("button");
     remove.type="button";
@@ -2516,6 +2583,7 @@ function renderGalleryPreview(){
   });
 
   updateGalleryHelp();
+  syncGalleryPreview();
 }
 
 logoInput.addEventListener("change",event=>{
