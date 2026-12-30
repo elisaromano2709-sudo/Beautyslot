@@ -555,14 +555,6 @@
       text-transform:uppercase;
     }
 
-    .demo-note{
-      margin-top:18px;
-      font-size:11px;
-      line-height:1.5;
-      color:#6f6a60;
-      text-align:center;
-    }
-
     @media(max-width:1050px) and (min-width:651px){
       .info-grid{
         grid-template-columns:repeat(2,minmax(0,1fr));
@@ -639,7 +631,7 @@
     .action{background:var(--card);border:1px solid var(--line);border-radius:12px;font-size:13px;font-weight:700;text-transform:none;letter-spacing:0;text-align:center;line-height:1.4}
     .action:hover{background:var(--soft);border-color:#b9af9f}
     .work-gallery-item{border-radius:12px}
-    .demo-note{color:var(--muted)}
+
     button:focus-visible,a:focus-visible{outline:2px solid #867661;outline-offset:3px}
     @media(max-width:850px){.info-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
     @media(max-width:650px){
@@ -703,7 +695,7 @@ body{padding-bottom:clamp(24px,3vw,60px)}
 .page{width:min(1668px,87%);max-width:100%;margin:clamp(22px,2.3vw,44px) auto 0}
 .hero-card{
   display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);
-  grid-template-areas:"photo summary" "details booking" "gallery gallery" "note note";
+  grid-template-areas:"photo summary" "details booking" "gallery gallery";
   align-items:stretch;gap:var(--grid-gap);
   width:100%;min-width:0;max-width:100%;overflow:visible;
   background:none;border:0;border-radius:0;box-shadow:none
@@ -767,13 +759,13 @@ body{padding-bottom:clamp(24px,3vw,60px)}
 .work-gallery-title{margin:0}
 .work-gallery-shell,.work-gallery{min-width:0;max-width:100%}
 .work-gallery-item{border-radius:12px}
-.demo-note{grid-area:note;margin:0;color:var(--muted);font-size:12px;text-align:center;line-height:1.5}
+
 button:focus-visible,a:focus-visible{outline:2px solid var(--rose);outline-offset:3px}
 @media(max-width:1000px){.page{width:calc(100% - 44px)}:root{--panel-pad:20px}.hero-card{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}}
 @media(max-width:720px){
   .topbar{min-height:76px;padding:8px 12px;grid-template-columns:44px minmax(0,1fr) 44px}
   .page{width:calc(100% - 24px);margin-top:15px}
-  .hero-card{grid-template-columns:minmax(0,1fr);grid-template-areas:"photo" "summary" "details" "booking" "gallery" "note";gap:14px}
+  .hero-card{grid-template-columns:minmax(0,1fr);grid-template-areas:"photo" "summary" "details" "booking" "gallery";gap:14px}
   .hero-card .salon-image{height:clamp(200px,56vw,350px);min-height:0;max-height:none;width:100%;border-radius:16px}
   .salon-summary,.salon-detail,.salon-booking,.work-gallery-section{padding:20px 17px;border-radius:16px;min-height:0}
   .salon-summary h1{font-size:35px}
@@ -811,7 +803,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--rose);outline-offse
 </style>
 <style>
 /* Le foto dei lavori sono parte del riquadro di prenotazione. */
-.hero-card{grid-template-areas:"photo summary" "details booking" "note note"}
+.hero-card{grid-template-areas:"photo summary" "details booking"}
 .salon-booking .work-gallery-section{
   grid-area:auto;width:100%;min-width:0;max-width:100%;
   margin:clamp(24px,2.1vw,40px) 0 0;padding:clamp(20px,1.65vw,32px) 0 0;
@@ -843,11 +835,14 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--rose);outline-offse
 .salon-booking .work-gallery.count-1{overflow:hidden}
 .salon-booking .work-gallery-item img{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover}
 .salon-booking .work-gallery-nav{gap:6px;flex-shrink:0}
-.salon-booking .gallery-nav-btn{width:34px;height:34px;font-size:22px;box-shadow:none;background:var(--card);color:var(--text)}
+.salon-booking .gallery-nav-btn{width:34px;height:34px;font-size:22px;box-shadow:none;background:var(--card);color:var(--text);-webkit-tap-highlight-color:transparent}
 .salon-booking .gallery-nav-btn:disabled{opacity:.42}
-.salon-booking .gallery-nav-btn:hover:not(:disabled){background:var(--soft);transform:none}
+/* Aspetto identico dopo un tocco, anche con :hover persistente di Safari. */
+.salon-booking .gallery-nav-btn:hover:not(:disabled),
+.salon-booking .gallery-nav-btn:active:not(:disabled),
+.salon-booking .gallery-nav-btn:focus:not(:disabled){background:var(--card);color:var(--text);border-color:var(--line);transform:none;box-shadow:none}
 @media(max-width:720px){
-  .hero-card{grid-template-areas:"photo" "summary" "details" "booking" "note"}
+  .hero-card{grid-template-areas:"photo" "summary" "details" "booking"}
   .salon-booking .work-gallery-section{margin-top:24px;padding-top:20px}
   .salon-booking .work-gallery-title{font-size:26px}
   .salon-booking .work-gallery-head{margin-bottom:12px}
@@ -910,7 +905,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--rose);outline-offse
   .topbar{flex:0 0 auto;min-height:clamp(58px,8.5dvh,86px);padding:6px 5.6%}
   .brand-name{font-size:clamp(30px,4.4dvh,46px)}
   .page{flex:1 1 0;min-height:0;margin:0 auto;padding:clamp(10px,1.7dvh,20px) 0;overflow:auto;overscroll-behavior:contain}
-  .hero-card{height:100%;min-height:0;grid-template-rows:minmax(0, .85fr) minmax(0,1.25fr) auto;gap:clamp(10px,1.6dvh,22px);--panel-pad:clamp(12px,2dvh,24px)}
+  .hero-card{height:100%;min-height:0;grid-template-rows:minmax(0, .85fr) minmax(0,1.25fr);gap:clamp(10px,1.6dvh,22px);--panel-pad:clamp(12px,2dvh,24px)}
   .hero-card .salon-image{min-height:0;height:100%}
   .salon-summary,.salon-detail,.salon-booking{min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
   .salon-summary h1{font-size:clamp(28px,4.9dvh,48px);margin:7px 0 5px}
@@ -931,7 +926,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--rose);outline-offse
   .salon-booking .work-gallery-head{margin-bottom:7px}
   .salon-booking .work-gallery-title{margin:0}
   .salon-booking .work-gallery-shell{width:min(100%,clamp(145px,calc(80dvh - 400px),520px));margin-inline:auto}
-  .demo-note{font-size:11px;line-height:1.4}
+
 }
 @media(max-width:720px){body{padding-bottom:18px}}
 
