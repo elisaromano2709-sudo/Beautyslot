@@ -50,10 +50,8 @@
       font-size:14px;font-weight:700;line-height:1.4;cursor:pointer;text-align:center;
       text-decoration:none;transition:background .18s ease,border-color .18s ease;
     }
-    .select-label:hover{background:#514b43;border-color:#514b43}
+    @media(hover:hover) and (pointer:fine){.select-label:hover{background:#514b43;border-color:#514b43}}
     .choice:focus-visible,.select-label:focus-visible,.back:focus-visible{outline:3px solid var(--taupe);outline-offset:4px}
-    .choice.selected{border-color:var(--taupe);box-shadow:0 0 0 1px var(--taupe)}
-    .choice.selected .select-label{background:#514b43;border-color:#514b43}
     .choice[aria-busy=true],.choice[aria-busy=true] .select-label{cursor:wait}
     @media(hover:hover){.choice:hover{border-color:#b9af9f;box-shadow:0 12px 30px rgba(48,45,41,.055)}}
     .bottom{display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:18px}
@@ -724,57 +722,22 @@ body>.back-arrow:focus-visible{outline:2px solid #867661;outline-offset:2px}
       });
     });
 
-    /*
-      Ripristina l'ultima scelta visiva, ma senza forzare
-      la navigazione.
-    */
-    let saved = null;
-    try {
-      saved = sessionStorage.getItem("beautyslot_target_trattamenti");
-    } catch(error) {
-      // Lo storage potrebbe non essere disponibile in alcuni browser.
+    // La scelta salvata resta disponibile per il flusso di navigazione,
+    // ma tornando a questa pagina entrambi i pulsanti sono sempre neutri.
+    function resetChoicePresentation(){
+      selected = null;
+      cards.forEach(function(card){
+        card.classList.remove("selected");
+        card.querySelector(".select-label").textContent =
+          card.dataset.target === "donna" ? "Scegli donna" : "Scegli uomo";
+      });
     }
 
-    if(
-      saved === "donna" ||
-      saved === "uomo"
-    ){
-      const savedCard =
-        document.querySelector(
-          '.choice[data-target="' +
-          saved +
-          '"]'
-        );
-
-      if(savedCard){
-        selected = saved;
-
-        cards.forEach(item => {
-          const isSelected =
-            item === savedCard;
-
-          item.classList.toggle(
-            "selected",
-            isSelected
-          );
-
-          item.querySelector(
-            ".select-label"
-          ).textContent =
-            isSelected
-              ? (
-                  selected === "donna"
-                    ? "Donna selezionata"
-                    : "Uomo selezionato"
-                )
-              : (
-                  item.dataset.target === "donna"
-                    ? "Scegli donna"
-                    : "Scegli uomo"
-                );
-        });
-      }
-    }
+    resetChoicePresentation();
+    // In Safari e negli altri browser una pagina può essere ripristinata
+    // dalla back-forward cache senza rieseguire lo script iniziale.
+    window.addEventListener("pagehide", resetChoicePresentation);
+    window.addEventListener("pageshow", resetChoicePresentation);
 
     if(arrivedFromSupabase){
       // Limite complessivo: evita un blocco permanente anche quando il
