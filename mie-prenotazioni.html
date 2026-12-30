@@ -248,6 +248,69 @@ h1{font:400 clamp(32px,3vw,58px)/1.12 var(--serif);color:var(--text);letter-spac
 }
 
 </style>
+<style>
+/* Freccia Beautyslot, geometria invariata rispetto alla freccia delle vetrine. */
+.topbar .back {
+  position:relative;display:grid;place-items:center;
+  width:44px;height:44px;min-width:44px;min-height:44px;padding:0;
+  border:0;border-radius:0;background:transparent;box-shadow:none;
+  color:#302d29;font-size:0;line-height:1;text-decoration:none;
+  cursor:pointer;touch-action:manipulation;
+}
+.topbar .back::before {
+  content:"";position:absolute;left:50%;top:50%;width:24px;height:12px;
+  transform:translate(-50%,-50%);background:currentColor;pointer-events:none;
+  -webkit-clip-path:polygon(0 50%,25% 0,30% 13%,12% 43%,100% 43%,100% 57%,12% 57%,30% 87%,25% 100%);
+  clip-path:polygon(0 50%,25% 0,30% 13%,12% 43%,100% 43%,100% 57%,12% 57%,30% 87%,25% 100%);
+}
+.topbar .back svg {display:none!important}
+.topbar .back:hover {background:transparent;box-shadow:none;border:0;color:#867661;text-decoration:none}
+.topbar .back:focus-visible {outline:2px solid #867661;outline-offset:2px}
+/* Intestazione fissa e lista delle prenotazioni scorrevole dentro la schermata. */
+html,body{height:100%;min-height:0}
+body{height:100dvh;display:flex;flex-direction:column;overflow:hidden;padding:0}
+.topbar{flex:0 0 auto;min-height:clamp(58px,8.5dvh,86px);padding-top:6px;padding-bottom:6px}
+.brand-name{font-size:clamp(30px,4.4dvh,46px)}
+main.page{display:flex;flex:1 1 0;min-height:0;margin:0 auto;padding:clamp(12px,2.1dvh,27px) 0}
+main.page>.card{display:flex;flex-direction:column;flex:1;min-width:0;min-height:0}
+.kicker,h1,.lead,#bookingReadStatus,#empty{flex-shrink:0}
+.kicker{margin-bottom:clamp(5px,1.1dvh,10px)}
+h1{font-size:clamp(29px,4.9dvh,49px);margin-bottom:6px}
+.lead{margin-bottom:clamp(12px,2dvh,20px)}
+#bookingsList{flex:0 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;align-content:start;scrollbar-width:thin;padding:1px 3px 1px 1px;gap:clamp(10px,1.7dvh,18px)}
+.booking.show{padding:clamp(10px,1.5dvh,15px);gap:clamp(12px,2dvh,27px)}
+.booking-photo{height:clamp(110px,21dvh,210px)}
+.booking-info{gap:clamp(6px,1.2dvh,12px)}
+.booking-info [data-field="salon"]{font-size:clamp(25px,3.8dvh,38px)}
+.booking-actions{gap:clamp(8px,1.3dvh,14px)}
+.booking-actions .action-btn{min-height:44px;padding:8px}
+@media(max-width:760px){
+ .topbar{min-height:64px}
+ main.page{padding:12px 0 10px}
+ .booking-photo{height:auto;aspect-ratio:16/9}
+ .booking.show{gap:12px}
+}
+@media(max-height:460px){
+ body{height:auto;min-height:100dvh;overflow:auto}
+ #bookingsList{overflow:visible}
+}
+
+</style>
+<style id="beautyslot-freccia-1">
+/* Beautyslot — freccia 1, Essenziale. Solo presentazione dei comandi. */
+:root{--bs-arrow-1:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%2217%206%2069%2036%22%3E%3Cpath%20d%3D%22M81%2024%20H22%20M39%2010%20Q28%2021%2022%2024%20Q28%2027%2039%2038%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E");}
+.topbar .back {position:relative;padding:0;width:44px;height:44px;min-width:44px;min-height:44px;box-sizing:border-box;border:0;border-radius:0;background:transparent;box-shadow:none;font-size:0;line-height:1;text-decoration:none;cursor:pointer;touch-action:manipulation;}
+.topbar .back::before {
+  content:"";position:absolute;left:50%;top:50%;width:33px;height:18px;
+  transform:translate(-50%,-50%);pointer-events:none;
+  background:currentColor;border:0;border-radius:0;
+  -webkit-clip-path:none;clip-path:none;
+  -webkit-mask:var(--bs-arrow-1) center/contain no-repeat;mask:var(--bs-arrow-1) center/contain no-repeat;
+}
+.topbar .back svg,.topbar .back > span{display:none!important}
+.topbar .back:hover{background:transparent;box-shadow:none;border:0;color:#867661;text-decoration:none}
+.topbar .back:focus-visible{outline:2px solid #867661;outline-offset:2px}
+</style>
 </head>
 <body>
   <header class="topbar">

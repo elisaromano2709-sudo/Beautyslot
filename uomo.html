@@ -1733,6 +1733,43 @@ body{min-height:100dvh;padding-bottom:calc(120px + env(safe-area-inset-bottom,0p
 }
 
 </style>
+<style>
+/* Freccia Beautyslot, geometria invariata rispetto alla freccia delle vetrine. */
+.map-modal .map-header .map-close {
+  position:relative;display:grid;place-items:center;
+  width:44px;height:44px;min-width:44px;min-height:44px;padding:0;
+  border:0;border-radius:0;background:transparent;box-shadow:none;
+  color:#302d29;font-size:0;line-height:1;text-decoration:none;
+  cursor:pointer;touch-action:manipulation;
+}
+.map-modal .map-header .map-close::before {
+  content:"";position:absolute;left:50%;top:50%;width:24px;height:12px;
+  transform:translate(-50%,-50%);background:currentColor;pointer-events:none;
+  -webkit-clip-path:polygon(0 50%,25% 0,30% 13%,12% 43%,100% 43%,100% 57%,12% 57%,30% 87%,25% 100%);
+  clip-path:polygon(0 50%,25% 0,30% 13%,12% 43%,100% 43%,100% 57%,12% 57%,30% 87%,25% 100%);
+}
+.map-modal .map-header .map-close svg {display:none!important}
+.map-modal .map-header .map-close:hover {background:transparent;box-shadow:none;border:0;color:#867661;text-decoration:none}
+.map-modal .map-header .map-close:focus-visible {outline:2px solid #867661;outline-offset:2px}
+@media(max-height:520px){.map-modal .map-header .map-close{width:32px;height:32px;min-width:32px;min-height:32px}}
+</style>
+<style id="beautyslot-freccia-1">
+/* Beautyslot — freccia 1, Essenziale. Solo presentazione dei comandi. */
+:root{--bs-arrow-1:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%2217%206%2069%2036%22%3E%3Cpath%20d%3D%22M81%2024%20H22%20M39%2010%20Q28%2021%2022%2024%20Q28%2027%2039%2038%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E");}
+.map-modal .map-header .map-close {position:relative;padding:0;width:44px;height:44px;min-width:44px;min-height:44px;box-sizing:border-box;border:0;border-radius:0;background:transparent;box-shadow:none;font-size:0;line-height:1;text-decoration:none;cursor:pointer;touch-action:manipulation;}
+.map-modal .map-header .map-close::before {
+  content:"";position:absolute;left:50%;top:50%;width:33px;height:18px;
+  transform:translate(-50%,-50%);pointer-events:none;
+  background:currentColor;border:0;border-radius:0;
+  -webkit-clip-path:none;clip-path:none;
+  -webkit-mask:var(--bs-arrow-1) center/contain no-repeat;mask:var(--bs-arrow-1) center/contain no-repeat;
+}
+.map-modal .map-header .map-close svg,.map-modal .map-header .map-close > span{display:none!important}
+.map-modal .map-header .map-close:hover{background:transparent;box-shadow:none;border:0;color:#867661;text-decoration:none}
+.map-modal .map-header .map-close:focus-visible{outline:2px solid #867661;outline-offset:2px}
+@media(max-height:520px){.map-modal .map-header .map-close{width:32px;height:32px;min-width:32px;min-height:32px}}
+.favorites-heading-link span{font-size:0;width:25px;height:15px;display:inline-block;flex:none;background:currentColor;-webkit-mask:var(--bs-arrow-1) center/contain no-repeat;mask:var(--bs-arrow-1) center/contain no-repeat;transform:scaleX(-1)}
+</style>
 </head>
 
 <body>

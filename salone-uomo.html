@@ -884,6 +884,91 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--rose);outline-offse
 .salon-booking .work-gallery .work-gallery-item{border:0;box-shadow:inset 0 0 0 1px var(--line);aspect-ratio:16/10}
 .salon-booking .work-gallery .work-gallery-item:hover img{transform:none}
 </style>
+<style>
+/* Freccia Beautyslot, geometria invariata rispetto alla freccia delle vetrine. */
+.topbar .back {
+  position:relative;display:grid;place-items:center;
+  width:44px;height:44px;min-width:44px;min-height:44px;padding:0;
+  border:0;border-radius:0;background:transparent;box-shadow:none;
+  color:#302d29;font-size:0;line-height:1;text-decoration:none;
+  cursor:pointer;touch-action:manipulation;
+}
+.topbar .back::before {
+  content:"";position:absolute;left:50%;top:50%;width:24px;height:12px;
+  transform:translate(-50%,-50%);background:currentColor;pointer-events:none;
+  -webkit-clip-path:polygon(0 50%,25% 0,30% 13%,12% 43%,100% 43%,100% 57%,12% 57%,30% 87%,25% 100%);
+  clip-path:polygon(0 50%,25% 0,30% 13%,12% 43%,100% 43%,100% 57%,12% 57%,30% 87%,25% 100%);
+}
+.topbar .back svg {display:none!important}
+.topbar .back:hover {background:transparent;box-shadow:none;border:0;color:#867661;text-decoration:none}
+.topbar .back:focus-visible {outline:2px solid #867661;outline-offset:2px}
+/* Desktop: la scheda resta nello schermo. Contenuti eccezionalmente lunghi
+   restano accessibili nel rispettivo riquadro, senza tagliare dati o comandi. */
+@media(min-width:721px) and (min-height:500px){
+  html,body{height:100%;min-height:0}
+  body{height:100dvh;display:flex;flex-direction:column;overflow:hidden;padding-bottom:0}
+  .topbar{flex:0 0 auto;min-height:clamp(58px,8.5dvh,86px);padding:6px 5.6%}
+  .brand-name{font-size:clamp(30px,4.4dvh,46px)}
+  .page{flex:1 1 0;min-height:0;margin:0 auto;padding:clamp(10px,1.7dvh,20px) 0;overflow:auto;overscroll-behavior:contain}
+  .hero-card{height:100%;min-height:0;grid-template-rows:minmax(0, .85fr) minmax(0,1.25fr) auto;gap:clamp(10px,1.6dvh,22px);--panel-pad:clamp(12px,2dvh,24px)}
+  .hero-card .salon-image{min-height:0;height:100%}
+  .salon-summary,.salon-detail,.salon-booking{min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+  .salon-summary h1{font-size:clamp(28px,4.9dvh,48px);margin:7px 0 5px}
+  .info-grid{gap:7px;padding-top:clamp(7px,1.2dvh,14px)}
+  .info-card{padding:clamp(5px,1dvh,10px) 8px;min-height:0}
+  .info-card .label{margin-bottom:3px;font-size:clamp(12px,1.6dvh,15px)}
+  .info-card .value{font-size:clamp(12px,1.5dvh,14px)}
+  .hours>.label,.specialties-box>.label,.calendar-box>.label,.salon-booking .work-gallery-title{font-size:clamp(23px,3.4dvh,34px);margin-bottom:clamp(6px,1.2dvh,12px)}
+  .hour-row,.hour-row:last-child{padding:clamp(4px,.9dvh,10px) 0;font-size:clamp(12px,1.65dvh,16px);line-height:1.35}
+  .specialties-box{margin-top:clamp(10px,1.6dvh,20px)}
+  .specialties-copy,.calendar-help,.calendar-inactive,.calendar-inactive strong,.calendar-inactive span{font-size:clamp(13px,1.7dvh,17px);line-height:1.4}
+  .calendar-help{margin:0 0 clamp(8px,1.5dvh,16px)}
+  .calendar-button,.action{min-height:40px;padding:8px;font-size:clamp(13px,1.55dvh,16px)}
+  .actions{gap:7px;margin:8px 0 0}
+  .salone-free .actions,.salon-booking:has(.calendar-inactive[style*="block"]) .actions{margin-top:10px}
+  .salon-booking>.calendar-box,.salon-booking>.actions,.salon-booking>.work-gallery-section{flex-shrink:0}
+  .salon-booking .work-gallery-section{margin-top:clamp(10px,1.6dvh,18px);padding-top:clamp(9px,1.4dvh,16px)}
+  .salon-booking .work-gallery-head{margin-bottom:7px}
+  .salon-booking .work-gallery-title{margin:0}
+  .salon-booking .work-gallery-shell{width:min(100%,clamp(145px,calc(80dvh - 400px),520px));margin-inline:auto}
+  .demo-note{font-size:11px;line-height:1.4}
+}
+@media(max-width:720px){body{padding-bottom:18px}}
+
+</style>
+<style id="beautyslot-freccia-1">
+/* Beautyslot — freccia 1, Essenziale. Solo presentazione dei comandi. */
+:root{--bs-arrow-1:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%2217%206%2069%2036%22%3E%3Cpath%20d%3D%22M81%2024%20H22%20M39%2010%20Q28%2021%2022%2024%20Q28%2027%2039%2038%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E");}
+.topbar .back {position:relative;padding:0;width:44px;height:44px;min-width:44px;min-height:44px;box-sizing:border-box;border:0;border-radius:0;background:transparent;box-shadow:none;font-size:0;line-height:1;text-decoration:none;cursor:pointer;touch-action:manipulation;}
+.topbar .back::before {
+  content:"";position:absolute;left:50%;top:50%;width:33px;height:18px;
+  transform:translate(-50%,-50%);pointer-events:none;
+  background:currentColor;border:0;border-radius:0;
+  -webkit-clip-path:none;clip-path:none;
+  -webkit-mask:var(--bs-arrow-1) center/contain no-repeat;mask:var(--bs-arrow-1) center/contain no-repeat;
+}
+.topbar .back svg,.topbar .back > span{display:none!important}
+.topbar .back:hover{background:transparent;box-shadow:none;border:0;color:#867661;text-decoration:none}
+.topbar .back:focus-visible{outline:2px solid #867661;outline-offset:2px}
+#workGalleryPrev{position:relative}
+#workGalleryPrev::before {
+  content:"";position:absolute;left:50%;top:50%;width:24px;height:13px;
+  transform:translate(-50%,-50%);pointer-events:none;
+  background:currentColor;border:0;border-radius:0;
+  -webkit-clip-path:none;clip-path:none;
+  -webkit-mask:var(--bs-arrow-1) center/contain no-repeat;mask:var(--bs-arrow-1) center/contain no-repeat;
+}
+#workGalleryPrev svg{display:none!important}
+#workGalleryNext{position:relative}
+#workGalleryNext::before {
+  content:"";position:absolute;left:50%;top:50%;width:24px;height:13px;
+  transform:translate(-50%,-50%) scaleX(-1);pointer-events:none;
+  background:currentColor;border:0;border-radius:0;
+  -webkit-clip-path:none;clip-path:none;
+  -webkit-mask:var(--bs-arrow-1) center/contain no-repeat;mask:var(--bs-arrow-1) center/contain no-repeat;
+}
+#workGalleryNext svg{display:none!important}
+</style>
 </head>
 
 <body>

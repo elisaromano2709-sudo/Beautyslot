@@ -257,6 +257,22 @@ FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 
 -->
+<style id="beautyslot-freccia-1">
+/* Beautyslot — freccia 1, Essenziale. Solo presentazione dei comandi. */
+:root{--bs-arrow-1:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%2217%206%2069%2036%22%3E%3Cpath%20d%3D%22M81%2024%20H22%20M39%2010%20Q28%2021%2022%2024%20Q28%2027%2039%2038%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E");}
+.back-row .back {position:relative;padding:0;width:44px;height:44px;min-width:44px;min-height:44px;box-sizing:border-box;border:0;border-radius:0;background:transparent;box-shadow:none;font-size:0;line-height:1;text-decoration:none;cursor:pointer;touch-action:manipulation;}
+.back-row .back::before {
+  content:"";position:absolute;left:50%;top:50%;width:33px;height:18px;
+  transform:translate(-50%,-50%);pointer-events:none;
+  background:currentColor;border:0;border-radius:0;
+  -webkit-clip-path:none;clip-path:none;
+  -webkit-mask:var(--bs-arrow-1) center/contain no-repeat;mask:var(--bs-arrow-1) center/contain no-repeat;
+}
+.back-row .back svg,.back-row .back > span{display:none!important}
+.back-row .back:hover{background:transparent;box-shadow:none;border:0;color:#867661;text-decoration:none}
+.back-row .back:focus-visible{outline:2px solid #867661;outline-offset:2px}
+#cancelRecovery .bs-inline-arrow{display:inline-block;width:21px;height:12px;vertical-align:-2px;background:currentColor;-webkit-mask:var(--bs-arrow-1) center/contain no-repeat;mask:var(--bs-arrow-1) center/contain no-repeat;margin-right:2px}
+</style>
 </head>
 
 <body>
@@ -368,7 +384,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         <div id="recoveryMessage" class="message" role="status" aria-live="polite"></div>
 
         <div class="links">
-          <button class="recovery-link" type="button" id="cancelRecovery">← Torna all'accesso</button>
+          <button class="recovery-link" type="button" id="cancelRecovery"><span class="bs-inline-arrow" aria-hidden="true"></span> Torna all'accesso</button>
         </div>
       </section>
     </section>
